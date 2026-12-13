@@ -44,3 +44,8 @@ Copia de `formulario-inscripciones` (La Copa) que funcione igual pero **para cua
 - `referencia-lacopa/` esta excluida de `tsconfig.json`; borrar cuando todo este portado.
 - node: `source /root/.nvm/nvm.sh`. El token del sandbox no crea repos (403).
 - Pruebas visuales: build estatico (`EXPORT_ESTATICO=1 npm run build` -> `out/`), subir `out/` a una rama temporal y servirlo con jsDelivr + `page.route` de Playwright (ver HANDOFF del cronometro).
+
+## Despliegue en Cloudflare (nota)
+- Worker `inscripciones-eventos` con Workers Builds conectado a GitHub (rama main). Build `npx opennextjs-cloudflare build`, deploy `npx opennextjs-cloudflare deploy`.
+- Problema conocido (dic 2026): tras el primer build, los push a main dejaron de disparar builds sin mostrar error. Se intento reconectar el repo en Settings > Build. Alternativa probada en otros proyectos de Nancy: desplegar por CLI con un token "Edit Cloudflare Workers" (no guardarlo).
+- Verificar publicacion: `curl -o /dev/null -w '%{http_code}' https://inscripciones-eventos.nancy-ms10.workers.dev/mi-inscripcion` debe dar 200.
