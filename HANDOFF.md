@@ -24,13 +24,13 @@ Copia de `formulario-inscripciones` (La Copa) que funcione igual pero **para cua
 ## Avance
 - [x] Repo creado y esquema SQL validado.
 - [x] Admin: login, lista de eventos, editor de evento (datos, dias, pagos, campos del formulario), modalidades y categorias (incluye pegar lista desde Excel).
-- [ ] Formulario publico `/e/[slug]` (generalizar FormularioInscripcion y FormularioKids de `referencia-lacopa/`).
-- [ ] Pago (efectivo / SINPE con comprobante / tarjeta por enlace) y pagina de retorno.
+- [x] Formulario publico `/e/[slug]` (src/components/FormularioEvento.tsx, src/lib/ie-publico.ts): modalidad, datos, categoria por edad/genero (anio_competitivo), responsable si modalidad de menores, factura, terminos. Probado con Supabase simulado (Chromium local: ver pgtest/run_form.js).
+- [x] Pago: efectivo, SINPE con comprobante (bucket ie-comprobantes, se guarda la ruta), tarjeta por enlace de la categoria (si no hay enlace, no se ofrece). Con auto_confirmar el retorno es /pago-exitoso (el proveedor debe redirigir ahi; no se verifica el pago). Falta probar contra la BD real.
 - [ ] Correo de confirmacion (Resend, API route que usa `ie_datos_correo`), `mi-inscripcion`, lista publica de inscritos.
 - [ ] Admin de inscripciones (buscar, editar, confirmar pago, exportar CSV, reenviar correo, resumen, mapa/cantones).
 - [ ] Check-in con QR (por dia), boxes/DNS, jueces (solo lectura). Requiere login del personal (roles operador/juez).
 - [ ] Consolidado entre fechas e historico automatico (pendiente heredado de La Copa).
-- [ ] Publicacion en Cloudflare (proyecto nuevo + subdominio) y variables de entorno (RESEND_API_KEY).
+- [x] Publicado en Cloudflare Workers: https://inscripciones-eventos.nancy-ms10.workers.dev (build `npx opennextjs-cloudflare build`, deploy `npx opennextjs-cloudflare deploy`, Next 16.5). Pendiente: subdominio propio y RESEND_API_KEY.
 
 ## Decisiones tomadas
 - Tipo de evento: lista (Ciclismo de montaña/ruta, Atletismo, Triatlon, Natacion, Otro). Solo sugiere los datos que pide el formulario al crear el evento; todo es editable.
