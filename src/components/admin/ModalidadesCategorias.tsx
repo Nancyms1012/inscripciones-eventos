@@ -7,7 +7,7 @@ import {
 } from '@/lib/ie-datos';
 import { GENEROS } from '@/lib/ie-constantes';
 import type { Categoria, Evento, GeneroCategoria, Modalidad } from '@/lib/ie-types';
-import { Aviso, btnPeligro, btnPrimario, btnSecundario, Campo, inputCls, isoALocal, localAIso } from './ui';
+import { Aviso, btnPeligro, btnPrimario, btnSecundario, Campo, CampoNumero, inputCls, isoALocal, localAIso } from './ui';
 
 interface Props {
   evento: Evento;
@@ -16,7 +16,6 @@ interface Props {
   alCambiar: (modalidades: Modalidad[], categorias: Categoria[]) => void;
 }
 
-const num = (v: string): number | null => (v.trim() === '' ? null : Math.max(0, parseInt(v, 10) || 0));
 
 // ---------------------------------------------------------------------
 // Una categoria (fila editable)
@@ -63,13 +62,13 @@ function CategoriaFila({ categoria, evento, alGuardar, alEliminar }: {
           </select>
         </Campo>
         <Campo etiqueta="Edad mín.">
-          <input type="number" min={0} value={c.edad_min ?? ''} onChange={(e) => setC({ ...c, edad_min: num(e.target.value) })} className={inputCls} />
+          <CampoNumero valor={c.edad_min} onChange={(v) => setC({ ...c, edad_min: v })} max={120} />
         </Campo>
         <Campo etiqueta="Edad máx.">
-          <input type="number" min={0} value={c.edad_max ?? ''} onChange={(e) => setC({ ...c, edad_max: num(e.target.value) })} className={inputCls} />
+          <CampoNumero valor={c.edad_max} onChange={(v) => setC({ ...c, edad_max: v })} max={120} />
         </Campo>
         <Campo etiqueta="Precio (₡)">
-          <input type="number" min={0} value={c.precio} onChange={(e) => setC({ ...c, precio: num(e.target.value) ?? 0 })} className={inputCls} />
+          <CampoNumero valor={c.precio} vacio={0} onChange={(v) => setC({ ...c, precio: v ?? 0 })} />
         </Campo>
         {evento.pagos.tarjeta.activo && (
           <Campo etiqueta="Enlace de pago con tarjeta" className="col-span-2 sm:col-span-4">
@@ -77,10 +76,10 @@ function CategoriaFila({ categoria, evento, alGuardar, alEliminar }: {
           </Campo>
         )}
         <Campo etiqueta="Cupo">
-          <input type="number" min={0} value={c.cupo ?? ''} onChange={(e) => setC({ ...c, cupo: num(e.target.value) })} className={inputCls} placeholder="Sin límite" />
+          <CampoNumero valor={c.cupo} onChange={(v) => setC({ ...c, cupo: v })} placeholder="Sin límite" />
         </Campo>
         <Campo etiqueta="Orden">
-          <input type="number" value={c.orden} onChange={(e) => setC({ ...c, orden: parseInt(e.target.value, 10) || 0 })} className={inputCls} />
+          <CampoNumero valor={c.orden} vacio={0} onChange={(v) => setC({ ...c, orden: v ?? 0 })} max={9999} />
         </Campo>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-slate-700">
@@ -190,10 +189,10 @@ function ModalidadCard({ modalidad, evento, categorias, alCambiarModalidad, alEl
               <input value={m.nombre} onChange={(e) => setM({ ...m, nombre: e.target.value })} className={inputCls} placeholder="Ej: 10K, XCO, Sprint, Copa Kids" />
             </Campo>
             <Campo etiqueta="Cupo total">
-              <input type="number" min={0} value={m.cupo ?? ''} onChange={(e) => setM({ ...m, cupo: num(e.target.value) })} className={inputCls} placeholder="Sin límite" />
+              <CampoNumero valor={m.cupo} onChange={(v) => setM({ ...m, cupo: v })} placeholder="Sin límite" />
             </Campo>
             <Campo etiqueta="Orden">
-              <input type="number" value={m.orden} onChange={(e) => setM({ ...m, orden: parseInt(e.target.value, 10) || 0 })} className={inputCls} />
+              <CampoNumero valor={m.orden} vacio={0} onChange={(v) => setM({ ...m, orden: v ?? 0 })} max={9999} />
             </Campo>
             <Campo etiqueta="Descripción" className="col-span-2 sm:col-span-3">
               <input value={m.descripcion} onChange={(e) => setM({ ...m, descripcion: e.target.value })} className={inputCls} />

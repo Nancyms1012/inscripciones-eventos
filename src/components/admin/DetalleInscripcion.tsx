@@ -5,7 +5,7 @@ import { actualizarInscripcion, enlaceComprobante } from '@/lib/ie-datos';
 import { CANTONES_POR_PROVINCIA, getCantones } from '@/lib/cantones';
 import { formatoColones } from '@/lib/ie-publico';
 import type { Categoria, Evento, Inscripcion, Modalidad } from '@/lib/ie-types';
-import { Aviso, btnPeligro, btnPrimario, btnSecundario, Campo, inputCls } from './ui';
+import { Aviso, btnPeligro, btnPrimario, btnSecundario, Campo, CampoNumero, inputCls } from './ui';
 
 interface Props {
   inscripcion: Inscripcion;
@@ -196,7 +196,7 @@ export default function DetalleInscripcion({ inscripcion, evento, categorias, mo
                 </select>
               </Campo>
               <Campo etiqueta="Monto (₡)" ayuda="Se cambia solo si hace falta ajustar el cobro.">
-                <input type="number" min={0} className={inputCls} value={f.monto} onChange={(e) => set('monto', Number(e.target.value))} />
+                <CampoNumero valor={f.monto} vacio={0} onChange={(v) => set('monto', v ?? 0)} />
               </Campo>
               {c.pide_factura && (
                 <>

@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 export const inputCls =
   'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:bg-slate-100';
@@ -65,4 +65,38 @@ export function localAIso(valor: string): string | null {
   if (!valor) return null;
   const d = new Date(valor);
   return isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+/**
+ * Campo para numeros enteros (precio, edades, cupos). Se puede borrar por completo y no deja ceros a la izquierda.
+ * vacio = valor cuando se borra (null = "sin limite"; 0 para precio).
+ */
+export function CampoNumero({ valor, onChange, vacio = null, placeholder, max = 999999999, className = inputCls }: {
+  valor: number | null; onChange: (v: number | null) => void; vacio?: number | null; placeholder?: string; max?: number; className?: string;
+}) {
+  const mostrar = (v: number | null) => (v === null || (vacio === 0 && v === 0) ? '' : String(v));
+  const [texto, setTexto] = useState(mostrar(valor));
+  const [previo, setPrevio] = useState(valor);
+  // Si el valor cambia desde afuera (por ejemplo al cancelar), se refleja en el campo
+  if (valor !== previo) {
+    setPrevio(valor);
+    const actual = texto === '' ? vacio : Number(texto);
+    if (actual !== valor) setTexto(mostrar(valor));
+  }
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      value={texto}
+      placeholder={placeholder ?? (vacio === 0 ? '0' : '')}
+      onChange={(e) => {
+        const limpio = e.target.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 9);
+        const n = limpio === '' ? vacio : Math.min(Number(limpio), max);
+        setTexto(limpio === '' ? '' : String(n));
+        setPrevio(n);
+        onChange(n);
+      }}
+      className={className}
+    />
+  );
 }

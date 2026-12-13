@@ -7,6 +7,9 @@ export type Rol = 'admin' | 'operador' | 'juez';
 
 export function mensajeError(e: { message?: string; code?: string } | null | undefined): string {
   if (!e) return '';
+  if (/abort|timed? ?out|failed to fetch|networkerror|load failed/i.test(e.message || '')) {
+    return 'No hubo respuesta del servidor. Revisa tu conexión e inténtalo de nuevo (si sigue igual, recarga la página).';
+  }
   if (e.code === '23505') return 'Ya existe un registro con ese nombre o enlace.';
   if (e.code === '23503') return 'No se puede borrar: tiene inscripciones u otros datos asociados.';
   if (e.code === '42501' || /row-level security|permission denied/i.test(e.message || '')) {
