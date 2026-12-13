@@ -1,0 +1,44 @@
+# HANDOFF - inscripciones-eventos
+
+Usuaria: Nancy (Nancyms1012). UI en español, no instala software, publica por git push / dashboards.
+Repo: Nancyms1012/inscripciones-eventos (rama main). Proyecto de Supabase: `ijqalxopeqyqfzwpfmfj` (el de La Copa).
+
+## Objetivo (pedido de Nancy)
+Copia de `formulario-inscripciones` (La Copa) que funcione igual pero **para cualquier evento**:
+- Sin la cuenta de Tilopay de La Copa: los pagos son **configurables por evento** (efectivo, SINPE, tarjeta con enlaces de la cuenta que se configure).
+- Se agrega **tipo de evento**. En el admin se carga el evento y ahí se agregan sus categorías.
+- Debe incluir: formulario completo, check-in y admin.
+- Datos en el mismo Supabase de La Copa, sin mezclar (tablas `ie_*`).
+- La app de La Copa (`formulario-inscripciones`, inscripciones.raceclubhub.com) NO se toca; sigue en producción.
+
+## Diseño de datos (supabase/ie_schema.sql)
+`ie_eventos` (slug, tipo_evento, fechas, anio_competitivo, publicado, abierto, cierre_at, `pagos` jsonb, `campos` jsonb, terminos, `dias` jsonb) ->
+`ie_modalidades` (nombre, cupo, abierta, dias[], una_por_persona, es_menores) -> `ie_categorias` (genero M/F/FM, edad_min/max, precio, link_tarjeta, cupo, sufijo_genero) ->
+`ie_inscripciones` (+ `ie_checkins` por dia). Personal: `ie_admins` (rol admin / operador / juez).
+- RLS activo. El publico (anon) solo lee eventos publicados y se inscribe con la funcion `ie_inscribir(jsonb)` (valida cierre, cupos, duplicados y calcula el monto en el servidor). Otras funciones publicas: `ie_cupos`, `ie_mi_inscripcion`, `ie_lista_publica`, `ie_datos_correo`, `ie_marcar_email`.
+- Nadie con la llave publica puede leer cedulas/correos. El personal entra con login (Supabase Auth) y su rol en `ie_admins`.
+- Comprobantes SINPE: bucket privado `ie-comprobantes` (sube el publico, ve el personal).
+- El esquema se probo en un Postgres local (pglite) con roles simulados: reglas de seguridad, cupos, duplicados, cierre y precio no manipulable.
+- Nancy corre el SQL a mano en el SQL Editor y crea su usuario en Authentication > Users (Auto Confirm), luego lo agrega a `ie_admins`.
+
+## Avance
+- [x] Repo creado y esquema SQL validado.
+- [x] Admin: login, lista de eventos, editor de evento (datos, dias, pagos, campos del formulario), modalidades y categorias (incluye pegar lista desde Excel).
+- [ ] Formulario publico `/e/[slug]` (generalizar FormularioInscripcion y FormularioKids de `referencia-lacopa/`).
+- [ ] Pago (efectivo / SINPE con comprobante / tarjeta por enlace) y pagina de retorno.
+- [ ] Correo de confirmacion (Resend, API route que usa `ie_datos_correo`), `mi-inscripcion`, lista publica de inscritos.
+- [ ] Admin de inscripciones (buscar, editar, confirmar pago, exportar CSV, reenviar correo, resumen, mapa/cantones).
+- [ ] Check-in con QR (por dia), boxes/DNS, jueces (solo lectura). Requiere login del personal (roles operador/juez).
+- [ ] Consolidado entre fechas e historico automatico (pendiente heredado de La Copa).
+- [ ] Publicacion en Cloudflare (proyecto nuevo + subdominio) y variables de entorno (RESEND_API_KEY).
+
+## Decisiones tomadas
+- Tipo de evento: lista (Ciclismo de montaña/ruta, Atletismo, Triatlon, Natacion, Otro). Solo sugiere los datos que pide el formulario al crear el evento; todo es editable.
+- Categorias: el admin las agrega por evento (una por una o pegando una lista). Una persona ve las categorias cuya edad y genero le corresponden (para "subir de categoria" se traslapan los rangos).
+- Pago con tarjeta: no hay verificacion con el proveedor. Opcion por evento "confirmar al regresar del pago" (como La Copa) o confirmacion manual.
+
+## Trampas
+- Next.js 16 con servidor: NO usar `output: export` en produccion (rutas API de correo). `EXPORT_ESTATICO=1` solo para pruebas visuales.
+- `referencia-lacopa/` esta excluida de `tsconfig.json`; borrar cuando todo este portado.
+- node: `source /root/.nvm/nvm.sh`. El token del sandbox no crea repos (403).
+- Pruebas visuales: build estatico (`EXPORT_ESTATICO=1 npm run build` -> `out/`), subir `out/` a una rama temporal y servirlo con jsDelivr + `page.route` de Playwright (ver HANDOFF del cronometro).

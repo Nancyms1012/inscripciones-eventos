@@ -1,0 +1,169 @@
+// Acceso a datos de la administracion de eventos (Supabase)
+import { supabase } from './supabase';
+import { CAMPOS_DEFECTO, PAGOS_DEFECTO } from './ie-constantes';
+import type { Categoria, Evento, Modalidad } from './ie-types';
+
+export type Rol = 'admin' | 'operador' | 'juez';
+
+export function mensajeError(e: { message?: string; code?: string } | null | undefined): string {
+  if (!e) return '';
+  if (e.code === '23505') return 'Ya existe un registro con ese nombre o enlace.';
+  if (e.code === '23503') return 'No se puede borrar: tiene inscripciones u otros datos asociados.';
+  if (e.code === '42501' || /row-level security|permission denied/i.test(e.message || '')) {
+    return 'No tienes permiso para esta accion.';
+  }
+  if (e.code === '42P01' || /does not exist|schema cache/i.test(e.message || '')) {
+    return 'Faltan las tablas en Supabase: ejecuta supabase/ie_schema.sql en el SQL Editor.';
+  }
+  return e.message || 'Error desconocido';
+}
+
+export async function obtenerRol(): Promise<Rol | null> {
+  const { data: u } = await supabase.auth.getUser();
+  if (!u.user) return null;
+  const { data, error } = await supabase.from('ie_admins').select('rol').eq('user_id', u.user.id).maybeSingle();
+  if (error || !data) return null;
+  return data.rol as Rol;
+}
+
+function normalizarEvento(e: Evento): Evento {
+  return {
+    ...e,
+    pagos: {
+      efectivo: { ...PAGOS_DEFECTO.efectivo, ...(e.pagos?.efectivo || {}) },
+      sinpe: { ...PAGOS_DEFECTO.sinpe, ...(e.pagos?.sinpe || {}) },
+      tarjeta: { ...PAGOS_DEFECTO.tarjeta, ...(e.pagos?.tarjeta || {}) },
+    },
+    campos: { ...CAMPOS_DEFECTO, ...(e.campos || {}) },
+    dias: Array.isArray(e.dias) ? e.dias : [],
+  };
+}
+
+export async function listarEventos(): Promise<{ eventos: Evento[]; error: string }> {
+  const { data, error } = await supabase.from('ie_eventos').select('*').order('creado_en', { ascending: false });
+  if (error) return { eventos: [], error: mensajeError(error) };
+  return { eventos: (data as Evento[]).map(normalizarEvento), error: '' };
+}
+
+export async function contarInscritosPorEvento(): Promise<Record<string, number>> {
+  const { data } = await supabase.from('ie_inscripciones').select('evento_id');
+  const r: Record<string, number> = {};
+  (data || []).forEach((x: { evento_id: string }) => { r[x.evento_id] = (r[x.evento_id] || 0) + 1; });
+  return r;
+}
+
+export async function obtenerEvento(id: string): Promise<{ evento: Evento | null; modalidades: Modalidad[]; categorias: Categoria[]; error: string }> {
+  const [e, m, c] = await Promise.all([
+    supabase.from('ie_eventos').select('*').eq('id', id).maybeSingle(),
+    supabase.from('ie_modalidades').select('*').eq('evento_id', id).order('orden').order('creado_en'),
+    supabase.from('ie_categorias').select('*').eq('evento_id', id).order('orden').order('creado_en'),
+  ]);
+  const err = e.error || m.error || c.error;
+  if (err) return { evento: null, modalidades: [], categorias: [], error: mensajeError(err) };
+  return {
+    evento: e.data ? normalizarEvento(e.data as Evento) : null,
+    modalidades: (m.data || []) as Modalidad[],
+    categorias: (c.data || []) as Categoria[],
+    error: '',
+  };
+}
+
+export type EventoEditable = Omit<Evento, 'id'> & { id?: string };
+
+export async function guardarEvento(ev: EventoEditable): Promise<{ id: string | null; error: string }> {
+  const { id, ...resto } = ev;
+  if (id) {
+    const { error } = await supabase.from('ie_eventos').update(resto).eq('id', id);
+    return { id: error ? null : id, error: mensajeError(error) };
+  }
+  const { data, error } = await supabase.from('ie_eventos').insert(resto).select('id').single();
+  return { id: error ? null : (data as { id: string }).id, error: mensajeError(error) };
+}
+
+export async function eliminarEvento(id: string): Promise<string> {
+  const { error } = await supabase.from('ie_eventos').delete().eq('id', id);
+  return mensajeError(error);
+}
+
+export type ModalidadEditable = Omit<Modalidad, 'id'> & { id?: string };
+
+export async function guardarModalidad(m: ModalidadEditable): Promise<{ modalidad: Modalidad | null; error: string }> {
+  const { id, ...resto } = m;
+  const q = id
+    ? supabase.from('ie_modalidades').update(resto).eq('id', id).select('*').single()
+    : supabase.from('ie_modalidades').insert(resto).select('*').single();
+  const { data, error } = await q;
+  return { modalidad: error ? null : (data as Modalidad), error: mensajeError(error) };
+}
+
+export async function eliminarModalidad(id: string): Promise<string> {
+  const { error } = await supabase.from('ie_modalidades').delete().eq('id', id);
+  return mensajeError(error);
+}
+
+export type CategoriaEditable = Omit<Categoria, 'id'> & { id?: string };
+
+export async function guardarCategoria(c: CategoriaEditable): Promise<{ categoria: Categoria | null; error: string }> {
+  const { id, ...resto } = c;
+  const q = id
+    ? supabase.from('ie_categorias').update(resto).eq('id', id).select('*').single()
+    : supabase.from('ie_categorias').insert(resto).select('*').single();
+  const { data, error } = await q;
+  return { categoria: error ? null : (data as Categoria), error: mensajeError(error) };
+}
+
+export async function eliminarCategoria(id: string): Promise<string> {
+  const { error } = await supabase.from('ie_categorias').delete().eq('id', id);
+  return mensajeError(error);
+}
+
+// ---------------------------------------------------------------------
+// Importar categorias pegando una lista (desde Excel, separada por tabulador, ; o coma)
+// Columnas: nombre ; genero (F/M/Ambos) ; edad minima ; edad maxima ; precio ; enlace de pago con tarjeta
+// ---------------------------------------------------------------------
+export interface FilaCategoria {
+  nombre: string;
+  genero: 'M' | 'F' | 'FM';
+  edad_min: number | null;
+  edad_max: number | null;
+  precio: number;
+  link_tarjeta: string;
+}
+
+function numeroONulo(v: string): number | null {
+  const t = (v || '').replace(/[^\d]/g, '');
+  return t === '' ? null : parseInt(t, 10);
+}
+
+export function parsearCategorias(texto: string): { filas: FilaCategoria[]; errores: string[] } {
+  const filas: FilaCategoria[] = [];
+  const errores: string[] = [];
+  texto.split(/\r?\n/).forEach((linea, i) => {
+    if (!linea.trim()) return;
+    const sep = linea.includes('\t') ? '\t' : linea.includes(';') ? ';' : ',';
+    const c = linea.split(sep).map((x) => x.trim());
+    // Se omite una fila de encabezado
+    if (i === 0 && /^nombre|^categor/i.test(c[0]) && !/\d/.test(c.slice(2, 5).join(''))) return;
+    if (!c[0]) { errores.push(`Linea ${i + 1}: falta el nombre`); return; }
+    const g = (c[1] || 'FM').toLowerCase();
+    const genero: 'M' | 'F' | 'FM' =
+      /^(f|fem)/.test(g) ? 'F' : /^(m|mas)/.test(g) ? 'M' : 'FM';
+    const edad_min = numeroONulo(c[2]);
+    const edad_max = numeroONulo(c[3]);
+    if (edad_min !== null && edad_max !== null && edad_min > edad_max) {
+      errores.push(`Linea ${i + 1}: la edad minima es mayor que la maxima`);
+      return;
+    }
+    filas.push({ nombre: c[0], genero, edad_min, edad_max, precio: numeroONulo(c[4]) ?? 0, link_tarjeta: c[5] || '' });
+  });
+  return { filas, errores };
+}
+
+export async function importarCategorias(eventoId: string, modalidadId: string, filas: FilaCategoria[], ordenInicial: number): Promise<{ categorias: Categoria[]; error: string }> {
+  const filasDb = filas.map((f, i) => ({
+    evento_id: eventoId, modalidad_id: modalidadId, ...f,
+    cupo: null, sufijo_genero: true, orden: ordenInicial + i, activa: true,
+  }));
+  const { data, error } = await supabase.from('ie_categorias').insert(filasDb).select('*');
+  return { categorias: error ? [] : (data as Categoria[]), error: mensajeError(error) };
+}
