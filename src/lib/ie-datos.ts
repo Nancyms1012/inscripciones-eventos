@@ -212,3 +212,24 @@ export async function enlaceComprobante(ruta: string): Promise<{ url: string; er
   if (error || !data) return { url: '', error: 'No se pudo abrir el comprobante.' };
   return { url: data.signedUrl, error: '' };
 }
+
+// ---------------------------------------------------------------------
+// Check-in (admin y operador)
+// ---------------------------------------------------------------------
+
+/** Registra el check-in de un dia. Si ya existia (otro dispositivo lo hizo antes) lo reporta sin error. */
+export async function registrarCheckin(inscripcionId: string, dia: string, operador: string): Promise<{ yaExistia: boolean; error: string }> {
+  const { error } = await supabase.from('ie_checkins').insert({ inscripcion_id: inscripcionId, dia, operador });
+  if (error) {
+    if (error.code === '23505') return { yaExistia: true, error: '' };
+    return { yaExistia: false, error: mensajeError(error) };
+  }
+  return { yaExistia: false, error: '' };
+}
+
+export async function revertirCheckin(inscripcionId: string, dia: string): Promise<string> {
+  const { data, error } = await supabase.from('ie_checkins').delete().eq('inscripcion_id', inscripcionId).eq('dia', dia).select('id');
+  if (error) return mensajeError(error);
+  if (!data || data.length === 0) return 'No se pudo deshacer el check-in (sin permiso o ya no existe).';
+  return '';
+}

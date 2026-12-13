@@ -59,6 +59,7 @@ export default function ListaEventos({ rol = 'admin' }: { rol?: Rol }) {
               <p className="mt-1 text-xs text-slate-400">/e/{e.slug}</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Link href={`/admin/inscritos?id=${e.id}`} className={btnPrimario}>Ver inscritos ({conteo[e.id] || 0})</Link>
+                <Link href={`/admin/checkin?id=${e.id}`} className={btnSecundario}>Check-in</Link>
                 {rol === 'admin' && <Link href={`/admin/evento?id=${e.id}`} className={btnSecundario}>Configurar</Link>}
               </div>
             </div>

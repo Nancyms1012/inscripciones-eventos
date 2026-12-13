@@ -119,7 +119,8 @@ export default function InscritosAdmin({ eventoId, rol }: { eventoId: string | n
           <p className="text-sm text-slate-500">Inscritos{!evento.publicado ? ' · el evento no está publicado' : ''}</p>
         </div>
         <div className="flex gap-2">
-          <Link href={`/admin/evento?id=${evento.id}`} className={btnSecundario}>Configurar evento</Link>
+          <Link href={`/admin/checkin?id=${evento.id}`} className={btnPrimario}>Abrir check-in</Link>
+          {rol === 'admin' && <Link href={`/admin/evento?id=${evento.id}`} className={btnSecundario}>Configurar evento</Link>}
           <button onClick={cargar} className={btnSecundario}>Actualizar</button>
         </div>
       </div>

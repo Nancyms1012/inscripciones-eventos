@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import QRCode from 'react-qr-code';
 import { CANTONES_POR_PROVINCIA, getCantones } from '@/lib/cantones';
 import {
   cargarEventoPublico, categoriasElegibles, edadCompetitiva, enviarInscripcion, formatoColones, nombreCategoria,
@@ -415,7 +416,8 @@ export function Confirmacion({ ev, r, metodo, link }: { ev: EventoPublico['event
         <div className="mt-4 rounded-xl bg-white p-4 text-center">
           <p className="text-xs uppercase tracking-wide text-slate-500">Tu código</p>
           <p className="text-3xl font-bold tracking-wider text-slate-900">{r.codigo}</p>
-          <p className="mt-1 text-sm text-slate-600">Guárdalo: lo necesitas para consultar tu inscripción y para el check-in.</p>
+          <div className="mx-auto mt-3 w-fit rounded-lg bg-white p-2"><QRCode value={r.codigo} size={150} /></div>
+          <p className="mt-1 text-sm text-slate-600">Guárdalo o toma captura de pantalla: este código QR lo escanean en el check-in del evento.</p>
         </div>
         <p className="mt-4 text-sm text-slate-800">Monto: <b>{formatoColones(r.monto)}</b> · Estado del pago: <b>{r.estado_pago === 'confirmado' ? 'Confirmado' : 'Pendiente de confirmar'}</b></p>
         {r.estado_pago !== 'confirmado' && (
