@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { contarInscritosPorEvento, listarEventos } from '@/lib/ie-datos';
 import type { Evento } from '@/lib/ie-types';
-import { Aviso, btnPrimario } from './ui';
+import type { Rol } from '@/lib/ie-datos';
+import { Aviso, btnPrimario, btnSecundario } from './ui';
 
 function rangoFechas(e: Evento): string {
   if (!e.fecha_inicio) return 'Sin fecha';
@@ -12,7 +13,7 @@ function rangoFechas(e: Evento): string {
   return e.fecha_fin && e.fecha_fin !== e.fecha_inicio ? `${f(e.fecha_inicio)} – ${f(e.fecha_fin)}` : f(e.fecha_inicio);
 }
 
-export default function ListaEventos() {
+export default function ListaEventos({ rol = 'admin' }: { rol?: Rol }) {
   const [eventos, setEventos] = useState<Evento[] | null>(null);
   const [conteo, setConteo] = useState<Record<string, number>>({});
   const [error, setError] = useState('');
@@ -30,7 +31,7 @@ export default function ListaEventos() {
     <div className="mt-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-slate-900">Eventos</h1>
-        <Link href="/admin/evento" className={btnPrimario}>+ Nuevo evento</Link>
+        {rol === 'admin' && <Link href="/admin/evento" className={btnPrimario}>+ Nuevo evento</Link>}
       </div>
       {error && <div className="mt-4"><Aviso tipo="error">{error}</Aviso></div>}
       {eventos === null && !error && <p className="mt-6 text-sm text-slate-500">Cargando...</p>}
@@ -40,9 +41,9 @@ export default function ListaEventos() {
       <ul className="mt-4 space-y-3">
         {(eventos || []).map((e) => (
           <li key={e.id}>
-            <Link href={`/admin/evento?id=${e.id}`} className="block rounded-2xl border border-slate-200 bg-white p-4 shadow-sm hover:border-blue-400">
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-lg font-semibold text-slate-900">{e.nombre}</span>
+                <Link href={`/admin/inscritos?id=${e.id}`} className="text-lg font-semibold text-slate-900 hover:text-blue-700">{e.nombre}</Link>
                 <span className="flex gap-2 text-xs">
                   <span className={`rounded-full px-2 py-1 font-semibold ${e.publicado ? 'bg-green-100 text-green-800' : 'bg-slate-100 text-slate-600'}`}>
                     {e.publicado ? 'Publicado' : 'Borrador'}
@@ -56,7 +57,11 @@ export default function ListaEventos() {
                 {e.tipo_evento} · {rangoFechas(e)}{e.lugar ? ` · ${e.lugar}` : ''} · {conteo[e.id] || 0} inscritos
               </p>
               <p className="mt-1 text-xs text-slate-400">/e/{e.slug}</p>
-            </Link>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Link href={`/admin/inscritos?id=${e.id}`} className={btnPrimario}>Ver inscritos ({conteo[e.id] || 0})</Link>
+                {rol === 'admin' && <Link href={`/admin/evento?id=${e.id}`} className={btnSecundario}>Configurar</Link>}
+              </div>
+            </div>
           </li>
         ))}
       </ul>

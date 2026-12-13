@@ -1,7 +1,7 @@
 // Acceso a datos de la administracion de eventos (Supabase)
 import { supabase } from './supabase';
 import { CAMPOS_DEFECTO, PAGOS_DEFECTO } from './ie-constantes';
-import type { Categoria, Evento, Modalidad } from './ie-types';
+import type { Categoria, Evento, Inscripcion, Modalidad } from './ie-types';
 
 export type Rol = 'admin' | 'operador' | 'juez';
 
@@ -166,4 +166,49 @@ export async function importarCategorias(eventoId: string, modalidadId: string, 
   }));
   const { data, error } = await supabase.from('ie_categorias').insert(filasDb).select('*');
   return { categorias: error ? [] : (data as Categoria[]), error: mensajeError(error) };
+}
+
+// ---------------------------------------------------------------------
+// Inscripciones (personal con sesion)
+// ---------------------------------------------------------------------
+/** Trae todas las inscripciones de un evento (pagina de a 1000, el limite de Supabase). */
+export async function listarInscripciones(eventoId: string): Promise<{ filas: Inscripcion[]; error: string }> {
+  const filas: Inscripcion[] = [];
+  const TAM = 1000;
+  for (let desde = 0; ; desde += TAM) {
+    const { data, error } = await supabase
+      .from('ie_inscripciones')
+      .select('*, ie_checkins(dia)')
+      .eq('evento_id', eventoId)
+      .order('creado_en', { ascending: false })
+      .range(desde, desde + TAM - 1);
+    if (error) return { filas: [], error: mensajeError(error) };
+    filas.push(...((data || []) as Inscripcion[]));
+    if (!data || data.length < TAM) break;
+  }
+  return { filas, error: '' };
+}
+
+/** Actualiza una inscripcion y confirma que la base realmente la modifico (RLS puede ignorar el cambio en silencio). */
+export async function actualizarInscripcion(id: string, cambios: Partial<Inscripcion>): Promise<string> {
+  const limpio = { ...cambios } as Record<string, unknown>;
+  delete limpio.ie_checkins; delete limpio.id; delete limpio.creado_en;
+  const { data, error } = await supabase.from('ie_inscripciones').update(limpio).eq('id', id).select('id');
+  if (error) return mensajeError(error);
+  if (!data || data.length === 0) return 'No tienes permiso para modificar esta inscripción.';
+  return '';
+}
+
+export async function borrarInscripcion(id: string): Promise<string> {
+  const { data, error } = await supabase.from('ie_inscripciones').delete().eq('id', id).select('id');
+  if (error) return mensajeError(error);
+  if (!data || data.length === 0) return 'No tienes permiso para borrar inscripciones.';
+  return '';
+}
+
+/** Enlace temporal (5 min) para ver un comprobante guardado en el bucket privado. */
+export async function enlaceComprobante(ruta: string): Promise<{ url: string; error: string }> {
+  const { data, error } = await supabase.storage.from('ie-comprobantes').createSignedUrl(ruta, 300);
+  if (error || !data) return { url: '', error: 'No se pudo abrir el comprobante.' };
+  return { url: data.signedUrl, error: '' };
 }

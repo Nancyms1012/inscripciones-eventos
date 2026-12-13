@@ -70,3 +70,48 @@ export interface Categoria {
   orden: number;
   activa: boolean;
 }
+
+export type EstadoPago = 'pendiente' | 'confirmado';
+export type MetodoPago = 'Tarjeta' | 'Sinpe' | 'Efectivo';
+
+export interface Inscripcion {
+  id: string;
+  codigo_inscripcion: string;
+  evento_id: string;
+  modalidad_id: string | null;
+  categoria_id: string | null;
+  modalidad: string;
+  categoria: string;
+  nacionalidad: string;
+  tipo_identificacion: string;
+  numero_identificacion: string;
+  nombre: string;
+  primer_apellido: string;
+  segundo_apellido: string;
+  celular: string;
+  email: string;
+  fecha_nacimiento: string | null;
+  genero: 'M' | 'F' | null;
+  provincia: string;
+  canton: string;
+  equipo: string;
+  tipo_licencia: string;
+  uci_id: string;
+  talla_camiseta: string;
+  beneficiario_nombre: string;
+  beneficiario_cedula: string;
+  beneficiario_telefono: string;
+  beneficiario_parentesco: string;
+  metodo_pago: MetodoPago;
+  monto: number;
+  comprobante_url: string | null;
+  requiere_factura: boolean;
+  factura_nombre: string;
+  factura_cedula: string;
+  factura_email: string;
+  estado_pago: EstadoPago;
+  email_enviado: boolean;
+  dorsal: string;
+  creado_en: string;
+  ie_checkins?: { dia: string }[];
+}

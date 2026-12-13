@@ -94,7 +94,7 @@ export default function AdminShell({ children, soloAdmin = true }: { children: (
   }
 
   return (
-    <div className="mx-auto max-w-5xl px-4 pb-16">
+    <div className="mx-auto max-w-6xl px-4 pb-16">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 py-4">
         <Link href="/admin" className="text-lg font-bold text-slate-900">Inscripciones · Administración</Link>
         <div className="flex items-center gap-3 text-sm text-slate-600">
