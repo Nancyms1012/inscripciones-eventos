@@ -16,6 +16,7 @@ interface Props {
   puedeBorrar: boolean;
   onCerrar: () => void;
   onCambiarPago: (i: Inscripcion) => void;
+  onReenviarCorreo: (i: Inscripcion) => void;
   onEliminar: (i: Inscripcion) => void;
   onGuardado: (i: Inscripcion) => void;
 }
@@ -30,7 +31,7 @@ function Dato({ t, v }: { t: string; v: React.ReactNode }) {
   );
 }
 
-export default function DetalleInscripcion({ inscripcion, evento, categorias, modalidades, puedeEditar, puedeBorrar, onCerrar, onCambiarPago, onEliminar, onGuardado }: Props) {
+export default function DetalleInscripcion({ inscripcion, evento, categorias, modalidades, puedeEditar, puedeBorrar, onCerrar, onCambiarPago, onReenviarCorreo, onEliminar, onGuardado }: Props) {
   const [editando, setEditando] = useState(false);
   const [f, setF] = useState<Inscripcion>(inscripcion);
   const [guardando, setGuardando] = useState(false);
@@ -104,6 +105,7 @@ export default function DetalleInscripcion({ inscripcion, evento, categorias, mo
               <Dato t="Factura" v={i.requiere_factura ? [i.factura_nombre, i.factura_cedula, i.factura_email].filter(Boolean).join(' · ') : ''} />
               <Dato t="Check-in" v={(i.ie_checkins || []).map((x) => evento.dias.find((d) => d.clave === x.dia)?.nombre || x.dia).join(', ')} />
               <Dato t="Inscrito el" v={new Date(i.creado_en).toLocaleString('es-CR')} />
+              <Dato t="Correo de confirmación" v={i.email_enviado ? 'Enviado' : 'Pendiente'} />
             </dl>
             <div className="mt-5 rounded-xl bg-slate-50 p-4">
               <p className="text-sm text-slate-800">
@@ -114,6 +116,7 @@ export default function DetalleInscripcion({ inscripcion, evento, categorias, mo
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {i.comprobante_url && <button onClick={verComprobante} disabled={cargandoComp} className={btnSecundario}>{cargandoComp ? 'Abriendo...' : 'Ver comprobante'}</button>}
+                {puedeEditar && <button onClick={() => onReenviarCorreo(i)} className={btnSecundario}>{i.email_enviado ? 'Reenviar correo' : 'Enviar correo'}</button>}
                 {puedeEditar && <button onClick={() => onCambiarPago(i)} className={btnPrimario}>{i.estado_pago === 'confirmado' ? 'Marcar pago pendiente' : 'Confirmar pago'}</button>}
               </div>
             </div>

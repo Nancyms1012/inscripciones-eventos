@@ -104,3 +104,15 @@ export async function subirComprobante(slug: string, archivo: File): Promise<{ r
 export function formatoColones(n: number): string {
   return '₡' + Number(n).toLocaleString('es-CR');
 }
+
+export type EstadoCorreo = 'enviando' | 'ok' | 'fallo';
+
+/** Pide al servidor enviar el correo de confirmacion. Nunca lanza: si falla, la inscripcion igual quedo hecha. */
+export async function pedirCorreoConfirmacion(codigo: string): Promise<EstadoCorreo> {
+  try {
+    const r = await fetch('/api/email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ codigo }) });
+    return r.ok ? 'ok' : 'fallo';
+  } catch {
+    return 'fallo';
+  }
+}

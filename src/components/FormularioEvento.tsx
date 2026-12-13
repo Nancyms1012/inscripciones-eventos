@@ -6,8 +6,8 @@ import QRCode from 'react-qr-code';
 import { CANTONES_POR_PROVINCIA, getCantones } from '@/lib/cantones';
 import {
   cargarEventoPublico, categoriasElegibles, edadCompetitiva, enviarInscripcion, formatoColones, nombreCategoria,
-  NACIONALIDADES, PARENTESCOS, subirComprobante, TIPOS_IDENTIFICACION, TIPOS_LICENCIA,
-  type EventoPublico, type ResultadoInscripcion,
+  NACIONALIDADES, PARENTESCOS, pedirCorreoConfirmacion, subirComprobante, TIPOS_IDENTIFICACION, TIPOS_LICENCIA,
+  type EstadoCorreo, type EventoPublico, type ResultadoInscripcion,
 } from '@/lib/ie-publico';
 import { pareceCorreo, sanitizeApellido, sanitizeCedula, sanitizeNombre } from '@/lib/sanitize';
 import { Campo, inputCls, Seccion } from '@/components/admin/ui';
@@ -40,6 +40,7 @@ export default function FormularioEvento({ slug }: { slug: string }) {
   const subido = useRef<{ archivo: File; ruta: string } | null>(null);
   const [error, setError] = useState('');
   const [listo, setListo] = useState<{ r: ResultadoInscripcion; metodo: Metodo; link: string } | null>(null);
+  const [correo, setCorreo] = useState<EstadoCorreo>('enviando');
   const set = <K extends keyof typeof VACIO>(k: K, v: (typeof VACIO)[K]) => setF((p) => ({ ...p, [k]: v }));
 
   useEffect(() => {
@@ -88,7 +89,7 @@ export default function FormularioEvento({ slug }: { slug: string }) {
     ...(pagos.tarjeta.activo && catSel?.link_tarjeta ? (['Tarjeta'] as Metodo[]) : []),
   ];
 
-  if (listo) return <Confirmacion ev={ev} r={listo.r} metodo={listo.metodo} link={listo.link} />;
+  if (listo) return <Confirmacion ev={ev} r={listo.r} metodo={listo.metodo} link={listo.link} correo={correo} email={f.email} />;
 
   function validar(): string {
     if (!mod) return 'Elige una modalidad.';
@@ -157,6 +158,8 @@ export default function FormularioEvento({ slug }: { slug: string }) {
       const r = await enviarInscripcion(payload);
       if (r.error || !r.ok) { setError(r.error); return; }
       setListo({ r: r.ok, metodo, link: metodo === 'Tarjeta' ? catSel.link_tarjeta : '' });
+      setCorreo('enviando');
+      pedirCorreoConfirmacion(r.ok.codigo).then(setCorreo);
       window.scrollTo({ top: 0 });
     } finally {
       setEnviando(false);
@@ -177,6 +180,7 @@ export default function FormularioEvento({ slug }: { slug: string }) {
           </div>
         </div>
         {ev.descripcion && <p className="mt-3 whitespace-pre-line text-sm text-slate-700">{ev.descripcion}</p>}
+        {ev.campos.lista_publica !== 'no' && <Link href={`/e/${ev.slug}/inscritos`} className="mt-2 inline-block text-sm font-semibold text-blue-700 underline">Ver quiénes ya se inscribieron</Link>}
       </header>
 
       {cerradoEvento ? (
@@ -406,7 +410,7 @@ function InstruccionesPago({ ev, m }: { ev: NonNullable<EventoPublico['evento']>
   return <span className="block text-sm text-slate-600">{p.tarjeta.instrucciones || 'Pagas con tarjeta en un enlace seguro.'}</span>;
 }
 
-export function Confirmacion({ ev, r, metodo, link }: { ev: EventoPublico['evento']; r: ResultadoInscripcion; metodo: Metodo; link: string }) {
+export function Confirmacion({ ev, r, metodo, link, correo, email }: { ev: EventoPublico['evento']; r: ResultadoInscripcion; metodo: Metodo; link: string; correo?: EstadoCorreo; email?: string }) {
   const p = ev.pagos;
   return (
     <Contenedor>
@@ -432,6 +436,13 @@ export function Confirmacion({ ev, r, metodo, link }: { ev: EventoPublico['event
             )}
           </div>
         )}
+        {correo === 'enviando' && <p className="mt-3 text-sm text-slate-600">Enviando la confirmación a tu correo...</p>}
+        {correo === 'ok' && <p className="mt-3 text-sm text-green-800">Te enviamos la confirmación a {email || 'tu correo'}. Si no la ves, revisa la carpeta de spam.</p>}
+        {correo === 'fallo' && <p className="mt-3 text-sm text-amber-800">No pudimos enviar el correo ahora. No te preocupes: tu inscripción está registrada. Guarda tu código.</p>}
+        <div className="mt-4 flex flex-wrap gap-4 text-sm">
+          <Link href={`/mi-inscripcion?codigo=${encodeURIComponent(r.codigo)}`} className="font-semibold text-blue-700 underline">Ver mi inscripción</Link>
+          {ev.campos.lista_publica !== 'no' && <Link href={`/e/${ev.slug}/inscritos`} className="font-semibold text-blue-700 underline">Ver lista de inscritos</Link>}
+        </div>
         <Link href="/" className="mt-5 inline-block text-sm font-semibold text-blue-700 underline">Volver al inicio</Link>
       </div>
     </Contenedor>

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { actualizarInscripcion, borrarInscripcion, listarInscripciones, obtenerEvento, type Rol } from '@/lib/ie-datos';
+import { actualizarInscripcion, borrarInscripcion, listarInscripciones, obtenerEvento, reenviarCorreo, type Rol } from '@/lib/ie-datos';
 import { descargarCsv, inscripcionesACsv } from '@/lib/ie-csv';
 import type { Categoria, Evento, Inscripcion, Modalidad } from '@/lib/ie-types';
 import { formatoColones } from '@/lib/ie-publico';
@@ -32,6 +32,8 @@ export default function InscritosAdmin({ eventoId, rol }: { eventoId: string | n
   const [fPago, setFPago] = useState('');
   const [fMetodo, setFMetodo] = useState('');
   const [soloFactura, setSoloFactura] = useState(false);
+  const [soloSinCorreo, setSoloSinCorreo] = useState(false);
+  const [enviandoLote, setEnviandoLote] = useState('');
   const [detalle, setDetalle] = useState<Inscripcion | null>(null);
   const [trabajando, setTrabajando] = useState<string | null>(null);
 
@@ -57,11 +59,12 @@ export default function InscritosAdmin({ eventoId, rol }: { eventoId: string | n
       if (fPago && i.estado_pago !== fPago) return false;
       if (fMetodo && i.metodo_pago !== fMetodo) return false;
       if (soloFactura && !i.requiere_factura) return false;
+      if (soloSinCorreo && i.email_enviado) return false;
       if (!q) return true;
       const texto = normalizar([i.nombre, i.primer_apellido, i.segundo_apellido, i.numero_identificacion, i.codigo_inscripcion, i.email, i.equipo, i.dorsal, i.celular].join(' '));
       return texto.includes(q);
     });
-  }, [filas, busqueda, fModalidad, fCategoria, fPago, fMetodo, soloFactura]);
+  }, [filas, busqueda, fModalidad, fCategoria, fPago, fMetodo, soloFactura, soloSinCorreo]);
 
   const categoriasFiltro = useMemo(
     () => Array.from(new Set(filas.filter((i) => !fModalidad || i.modalidad_id === fModalidad).map((i) => i.categoria))).sort(),
@@ -96,6 +99,33 @@ export default function InscritosAdmin({ eventoId, rol }: { eventoId: string | n
     setError(''); setAviso('Inscripción eliminada.');
     setFilas((p) => p.filter((x) => x.id !== i.id));
     setDetalle(null);
+  }
+
+  async function reenviarUno(i: Inscripcion) {
+    setTrabajando(i.id); setAviso(''); setError('');
+    const err = await reenviarCorreo(i.codigo_inscripcion);
+    setTrabajando(null);
+    if (err) { setError(err); return; }
+    setFilas((p) => p.map((x) => (x.id === i.id ? { ...x, email_enviado: true } : x)));
+    setDetalle((d) => (d && d.id === i.id ? { ...d, email_enviado: true } : d));
+    setAviso(`Correo enviado a ${i.email}.`);
+  }
+
+  async function reenviarPendientes() {
+    const lote = filtradas.filter((i) => !i.email_enviado);
+    if (lote.length === 0) { setAviso('No hay correos pendientes en esta vista.'); return; }
+    if (!window.confirm(`¿Enviar ${lote.length} correo(s) de confirmación?`)) return;
+    setError(''); setAviso('');
+    let ok = 0; let fallos = 0; let ultimo = '';
+    for (let n = 0; n < lote.length; n++) {
+      setEnviandoLote(`Enviando ${n + 1} de ${lote.length}...`);
+      const err = await reenviarCorreo(lote[n].codigo_inscripcion);
+      if (err) { fallos++; ultimo = err; } else { ok++; setFilas((p) => p.map((x) => (x.id === lote[n].id ? { ...x, email_enviado: true } : x))); }
+      await new Promise((r) => setTimeout(r, 600)); // el servicio de correo limita los envios por segundo
+    }
+    setEnviandoLote('');
+    if (fallos > 0) setError(`${fallos} correo(s) no se pudieron enviar (${ultimo}). Enviados: ${ok}.`);
+    else setAviso(`Se enviaron ${ok} correo(s).`);
   }
 
   function exportar() {
@@ -163,14 +193,26 @@ export default function InscritosAdmin({ eventoId, rol }: { eventoId: string | n
             <select className={inputCls} value={fMetodo} onChange={(e) => setFMetodo(e.target.value)}>
               <option value="">Todas las formas de pago</option><option value="Efectivo">Efectivo</option><option value="Sinpe">SINPE</option><option value="Tarjeta">Tarjeta</option>
             </select>
-            <label className="flex items-center gap-2 text-sm text-slate-700 md:col-span-2">
-              <input type="checkbox" checked={soloFactura} onChange={(e) => setSoloFactura(e.target.checked)} /> Solo los que piden factura electrónica
-            </label>
+            <div className="flex flex-col gap-1 md:col-span-2">
+              <label className="flex items-center gap-2 text-sm text-slate-700">
+                <input type="checkbox" checked={soloFactura} onChange={(e) => setSoloFactura(e.target.checked)} /> Solo los que piden factura electrónica
+              </label>
+              <label className="flex items-center gap-2 text-sm text-slate-700">
+                <input type="checkbox" checked={soloSinCorreo} onChange={(e) => setSoloSinCorreo(e.target.checked)} /> Solo los que no han recibido el correo de confirmación
+              </label>
+            </div>
           </div>
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm text-slate-600">{filtradas.length} de {total} inscritos</p>
-            <button onClick={exportar} disabled={filtradas.length === 0} className={btnPrimario}>Exportar CSV (Excel)</button>
+            <div className="flex flex-wrap items-center gap-2">
+              {puedeEditar && (
+                <button onClick={reenviarPendientes} disabled={!!enviandoLote} className={btnSecundario}>
+                  {enviandoLote || 'Enviar correos pendientes'}
+                </button>
+              )}
+              <button onClick={exportar} disabled={filtradas.length === 0} className={btnPrimario}>Exportar CSV (Excel)</button>
+            </div>
           </div>
 
           <div className="mt-3 overflow-x-auto rounded-2xl border border-slate-200 bg-white">
@@ -190,7 +232,7 @@ export default function InscritosAdmin({ eventoId, rol }: { eventoId: string | n
                       <button className="text-left font-medium text-blue-700 hover:underline" onClick={() => setDetalle(i)}>
                         {i.nombre} {i.primer_apellido} {i.segundo_apellido}
                       </button>
-                      <div className="text-xs text-slate-500">{i.email}</div>
+                      <div className="text-xs text-slate-500">{i.email} · {i.email_enviado ? 'correo enviado' : <span className="font-semibold text-amber-700">correo pendiente</span>}</div>
                     </td>
                     <td className="whitespace-nowrap px-3 py-2">{i.numero_identificacion}</td>
                     <td className="px-3 py-2"><div>{i.modalidad}</div><div className="text-xs text-slate-500">{i.categoria}</div></td>
@@ -227,6 +269,7 @@ export default function InscritosAdmin({ eventoId, rol }: { eventoId: string | n
           puedeBorrar={puedeBorrar}
           onCerrar={() => setDetalle(null)}
           onCambiarPago={cambiarPago}
+          onReenviarCorreo={reenviarUno}
           onEliminar={eliminar}
           onGuardado={(nueva) => {
             setFilas((p) => p.map((x) => (x.id === nueva.id ? { ...x, ...nueva } : x)));

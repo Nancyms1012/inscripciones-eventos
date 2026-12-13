@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Confirmacion } from '@/components/FormularioEvento';
-import { cargarEventoPublico, enviarInscripcion, type EventoPublico, type ResultadoInscripcion } from '@/lib/ie-publico';
+import { cargarEventoPublico, enviarInscripcion, pedirCorreoConfirmacion, type EstadoCorreo, type EventoPublico, type ResultadoInscripcion } from '@/lib/ie-publico';
 
 // Retorno desde el enlace de pago con tarjeta (solo eventos con confirmacion automatica).
 // El proveedor debe redirigir aqui al terminar el pago.
@@ -12,6 +12,7 @@ export default function PagoExitoso() {
   const [msg, setMsg] = useState('');
   const [res, setRes] = useState<{ ev: EventoPublico['evento']; r: ResultadoInscripcion } | null>(null);
   const corrio = useRef(false);
+  const [correo, setCorreo] = useState<EstadoCorreo>('enviando');
 
   useEffect(() => {
     if (corrio.current) return;
@@ -27,6 +28,7 @@ export default function PagoExitoso() {
         if (r.error || !r.ok) { setEstado('error'); setMsg(r.error); return; }
         sessionStorage.removeItem('ie_pendiente');
         setRes({ ev: datos.evento, r: r.ok });
+        pedirCorreoConfirmacion(r.ok.codigo).then(setCorreo);
         setEstado('listo');
       } catch {
         setEstado('error'); setMsg('No se pudo completar la inscripción.');
@@ -34,7 +36,7 @@ export default function PagoExitoso() {
     })();
   }, []);
 
-  if (estado === 'listo' && res) return <Confirmacion ev={res.ev} r={res.r} metodo="Tarjeta" link="" />;
+  if (estado === 'listo' && res) return <Confirmacion ev={res.ev} r={res.r} metodo="Tarjeta" link="" correo={correo} />;
   return (
     <main className="mx-auto max-w-xl px-4 py-12">
       {estado === 'cargando' && <p className="text-slate-600">Confirmando tu inscripción...</p>}

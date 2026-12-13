@@ -413,7 +413,8 @@ returns jsonb language sql stable security definer set search_path = public as $
     'codigo', i.codigo_inscripcion, 'evento', e.nombre, 'lugar', e.lugar,
     'modalidad', i.modalidad, 'categoria', i.categoria, 'monto', i.monto,
     'metodo_pago', i.metodo_pago, 'fecha_inicio', e.fecha_inicio, 'fecha_fin', e.fecha_fin,
-    'pagos', e.pagos
+    'pagos', e.pagos, 'email_enviado', i.email_enviado, 'estado_pago', i.estado_pago, 'slug', e.slug,
+    'lista_publica', coalesce(e.campos ->> 'lista_publica', 'todos')
   )
   from public.ie_inscripciones i join public.ie_eventos e on e.id = i.evento_id
   where i.codigo_inscripcion = upper(btrim(p_codigo))

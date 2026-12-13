@@ -233,3 +233,22 @@ export async function revertirCheckin(inscripcionId: string, dia: string): Promi
   if (!data || data.length === 0) return 'No se pudo deshacer el check-in (sin permiso o ya no existe).';
   return '';
 }
+
+/** Envia o reenvia el correo de confirmacion usando la sesion del personal. Devuelve un mensaje de error o ''. */
+export async function reenviarCorreo(codigo: string): Promise<string> {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) return 'Tu sesión expiró. Vuelve a iniciar sesión.';
+  try {
+    const r = await fetch('/api/email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ codigo, forzar: true }),
+    });
+    if (r.ok) return '';
+    const j = await r.json().catch(() => ({}));
+    return (j as { error?: string }).error || 'No se pudo enviar el correo.';
+  } catch {
+    return 'No se pudo contactar el servidor.';
+  }
+}
