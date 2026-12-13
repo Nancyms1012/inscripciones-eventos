@@ -12,7 +12,7 @@ export const TIPOS_EVENTO = [
 export const PAGOS_DEFECTO: PagosConfig = {
   efectivo: { activo: true, instrucciones: '' },
   sinpe: { activo: false, numero: '', nombre: '', instrucciones: '' },
-  tarjeta: { activo: false, proveedor: 'Tilopay', instrucciones: '', auto_confirmar: false },
+  tarjeta: { activo: false, proveedor: '', instrucciones: '', auto_confirmar: false },
 };
 
 export const CAMPOS_DEFECTO: CamposConfig = {

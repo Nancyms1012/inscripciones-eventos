@@ -137,7 +137,7 @@ export default function EventoEditor({ id }: { id: string | null }) {
             <input value={actual.lugar} onChange={(e) => set('lugar', e.target.value)} className={inputCls} />
           </Campo>
           <Campo etiqueta="Fecha de inicio">
-            <input type="date" value={actual.fecha_inicio ?? ''} onChange={(e) => set('fecha_inicio', e.target.value || null)} className={inputCls} />
+            <input type="date" value={actual.fecha_inicio ?? ''} onChange={(e) => { const f = e.target.value || null; setEv({ ...actual, fecha_inicio: f, anio_competitivo: f ? parseInt(f.slice(0, 4), 10) || actual.anio_competitivo : actual.anio_competitivo }); }} className={inputCls} />
           </Campo>
           <Campo etiqueta="Fecha final" ayuda="Déjala vacía si es de un solo día.">
             <input type="date" value={actual.fecha_fin ?? ''} onChange={(e) => set('fecha_fin', e.target.value || null)} className={inputCls} />
@@ -202,7 +202,7 @@ export default function EventoEditor({ id }: { id: string | null }) {
           </div>
           <div className="space-y-3 rounded-xl border border-slate-200 p-4">
             <Interruptor etiqueta="Tarjeta (enlace de pago)" valor={actual.pagos.tarjeta.activo} onChange={(v) => setPago('tarjeta', { activo: v })} ayuda="El enlace de pago se escribe en cada categoría." />
-            <Campo etiqueta="Proveedor"><input value={actual.pagos.tarjeta.proveedor} onChange={(e) => setPago('tarjeta', { proveedor: e.target.value })} className={inputCls} placeholder="Tilopay, otro..." /></Campo>
+            <Campo etiqueta="Proveedor"><input value={actual.pagos.tarjeta.proveedor} onChange={(e) => setPago('tarjeta', { proveedor: e.target.value })} className={inputCls} placeholder="Ej: nombre de tu proveedor de pagos" /></Campo>
             <Campo etiqueta="Instrucciones">
               <textarea value={actual.pagos.tarjeta.instrucciones} onChange={(e) => setPago('tarjeta', { instrucciones: e.target.value })} rows={2} className={inputCls} />
             </Campo>

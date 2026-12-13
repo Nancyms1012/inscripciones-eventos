@@ -67,7 +67,7 @@ create table if not exists public.ie_eventos (
   pagos            jsonb not null default '{
     "efectivo": {"activo": true,  "instrucciones": ""},
     "sinpe":    {"activo": false, "numero": "", "nombre": "", "instrucciones": ""},
-    "tarjeta":  {"activo": false, "proveedor": "Tilopay", "instrucciones": "", "auto_confirmar": false}
+    "tarjeta":  {"activo": false, "proveedor": "", "instrucciones": "", "auto_confirmar": false}
   }'::jsonb,
   campos           jsonb not null default '{}'::jsonb, -- opciones del formulario (pide_beneficiario, pide_licencia, ...)
   terminos         text not null default '',
