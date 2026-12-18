@@ -9,7 +9,8 @@ const SUPABASE_ANON = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'eyJhbGciOiJI
 // - Publico: solo funciona hasta 2 horas despues de inscribirse y no repite si ya se envio (lo controla la base de datos).
 // - Personal con sesion (Authorization: Bearer <token>): puede reenviar cuando quiera con "forzar".
 export async function POST(request: NextRequest) {
-  const apiKey = process.env.RESEND_API_KEY || '';
+  // Al pegar la clave en Cloudflare a veces quedan espacios, saltos de linea o comillas
+  const apiKey = (process.env.RESEND_API_KEY || '').trim().replace(/^["']+|["']+$/g, '').trim();
   if (!apiKey) return NextResponse.json({ error: 'El envío de correos no está configurado.' }, { status: 503 });
 
   let codigo = ''; let forzar = false;
