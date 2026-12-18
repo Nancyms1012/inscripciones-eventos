@@ -48,9 +48,15 @@ export default function ListaEventos({ rol = 'admin' }: { rol?: Rol }) {
                   <span className={`rounded-full px-2 py-1 font-semibold ${e.publicado ? 'bg-green-100 text-green-800' : 'bg-slate-100 text-slate-600'}`}>
                     {e.publicado ? 'Publicado' : 'Borrador'}
                   </span>
-                  <span className={`rounded-full px-2 py-1 font-semibold ${e.abierto ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-800'}`}>
-                    {e.abierto ? 'Inscripciones abiertas' : 'Cerrado'}
-                  </span>
+                  {(() => {
+                    const porFecha = e.abierto && !!e.cierre_at && new Date(e.cierre_at).getTime() <= Date.now();
+                    const abierto = e.abierto && !porFecha;
+                    return (
+                      <span className={`rounded-full px-2 py-1 font-semibold ${abierto ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-800'}`}>
+                        {abierto ? 'Inscripciones abiertas' : porFecha ? 'Cerrado por la fecha de cierre' : 'Cerrado'}
+                      </span>
+                    );
+                  })()}
                 </span>
               </div>
               <p className="mt-1 text-sm text-slate-600">
