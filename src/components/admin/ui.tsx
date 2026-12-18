@@ -100,3 +100,23 @@ export function CampoNumero({ valor, onChange, vacio = null, placeholder, max = 
     />
   );
 }
+
+/** Fecha y hora de cierre automatico: con boton para quitarla y aviso cuando ya paso. */
+export function CampoCierre({ valor, onChange }: { valor: string | null; onChange: (v: string | null) => void }) {
+  const paso = !!valor && new Date(valor).getTime() <= Date.now();
+  return (
+    <div>
+      <div className="flex gap-2">
+        <input type="datetime-local" value={isoALocal(valor)} onChange={(e) => { if (e.target.value) onChange(localAIso(e.target.value)); }} className={inputCls} />
+        {valor && (
+          <button type="button" onClick={() => onChange(null)} className="shrink-0 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50">
+            Quitar
+          </button>
+        )}
+      </div>
+      {!valor && <p className="mt-1 text-xs text-slate-500">Sin fecha de cierre: se cierra solo con el interruptor manual.</p>}
+      {valor && !paso && <p className="mt-1 text-xs text-slate-500">Se cerrará solo en esa fecha.</p>}
+      {paso && <p className="mt-1 text-xs font-semibold text-red-700">Esta fecha ya pasó, por eso está cerrado. Toca &ldquo;Quitar&rdquo; o elige una fecha futura, y guarda.</p>}
+    </div>
+  );
+}

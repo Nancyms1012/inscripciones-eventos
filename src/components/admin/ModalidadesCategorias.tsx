@@ -7,7 +7,7 @@ import {
 } from '@/lib/ie-datos';
 import { GENEROS } from '@/lib/ie-constantes';
 import type { Categoria, Evento, GeneroCategoria, Modalidad } from '@/lib/ie-types';
-import { Aviso, btnPeligro, btnPrimario, btnSecundario, Campo, CampoNumero, inputCls, isoALocal, localAIso } from './ui';
+import { Aviso, btnPeligro, btnPrimario, btnSecundario, Campo, CampoCierre, CampoNumero, inputCls } from './ui';
 
 interface Props {
   evento: Evento;
@@ -198,7 +198,7 @@ function ModalidadCard({ modalidad, evento, categorias, alCambiarModalidad, alEl
               <input value={m.descripcion} onChange={(e) => setM({ ...m, descripcion: e.target.value })} className={inputCls} />
             </Campo>
             <Campo etiqueta="Cierre automático" className="col-span-2 sm:col-span-1">
-              <input type="datetime-local" value={isoALocal(m.cierre_at)} onChange={(e) => setM({ ...m, cierre_at: localAIso(e.target.value) })} className={inputCls} />
+              <CampoCierre valor={m.cierre_at} onChange={(v) => setM({ ...m, cierre_at: v })} />
             </Campo>
           </div>
 

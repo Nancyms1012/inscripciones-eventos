@@ -8,7 +8,7 @@ import {
 import { CAMPOS_DEFECTO, PAGOS_DEFECTO, TIPOS_EVENTO, camposParaTipo, slugify } from '@/lib/ie-constantes';
 import type { Categoria, DiaEvento, Evento, Modalidad } from '@/lib/ie-types';
 import ModalidadesCategorias from './ModalidadesCategorias';
-import { Aviso, btnPeligro, btnPrimario, btnSecundario, Campo, inputCls, Interruptor, isoALocal, localAIso, Seccion } from './ui';
+import { Aviso, btnPeligro, btnPrimario, btnSecundario, Campo, CampoCierre, inputCls, Interruptor, Seccion } from './ui';
 
 function eventoNuevo(): EventoEditable {
   const tipo = TIPOS_EVENTO[0];
@@ -160,7 +160,7 @@ export default function EventoEditor({ id }: { id: string | null }) {
           <Interruptor etiqueta="Publicado" valor={actual.publicado} onChange={(v) => set('publicado', v)} ayuda="Si está apagado, el evento solo lo ves tú." />
           <Interruptor etiqueta="Inscripciones abiertas" valor={actual.abierto} onChange={(v) => set('abierto', v)} ayuda="Interruptor manual para abrir o cerrar." />
           <Campo etiqueta="Cierre automático (opcional)">
-            <input type="datetime-local" value={isoALocal(actual.cierre_at)} onChange={(e) => set('cierre_at', localAIso(e.target.value))} className={inputCls} />
+            <CampoCierre valor={actual.cierre_at} onChange={(v) => set('cierre_at', v)} />
           </Campo>
         </div>
 
