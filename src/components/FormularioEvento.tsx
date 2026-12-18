@@ -9,7 +9,7 @@ import {
   NACIONALIDADES, PARENTESCOS, pedirCorreoConfirmacion, subirComprobante, TIPOS_IDENTIFICACION, TIPOS_LICENCIA,
   type EstadoCorreo, type EventoPublico, type ResultadoInscripcion,
 } from '@/lib/ie-publico';
-import { pareceCorreo, sanitizeApellido, sanitizeCedula, sanitizeNombre } from '@/lib/sanitize';
+import { pareceCorreo, sanitizeApellido, sanitizeCedulaSmart, sanitizeNombre } from '@/lib/sanitize';
 import { Campo, inputCls, Seccion } from '@/components/admin/ui';
 
 type Metodo = 'Tarjeta' | 'Sinpe' | 'Efectivo';
@@ -111,6 +111,16 @@ export default function FormularioEvento({ slug }: { slug: string }) {
         return mod?.es_menores ? 'Completa los datos de la persona responsable.' : 'Completa los datos de contacto de emergencia.';
       }
       if (pareceCorreo(f.beneficiario_cedula)) return 'En la cédula del contacto escribe solo el número, no un correo.';
+      if (mod?.es_menores && !f.beneficiario_cedula.trim()) return 'Escribe la cédula de la persona responsable.';
+      const mismaCedula = (a: string, b: string) => a.trim() !== '' && a.trim().toUpperCase() === b.trim().toUpperCase();
+      if (mismaCedula(f.beneficiario_cedula, f.numero_identificacion)) {
+        return mod?.es_menores
+          ? 'La cédula de la persona responsable no puede ser la misma que la del participante.'
+          : 'La cédula del contacto de emergencia no puede ser la misma que la tuya. Escribe la de otra persona.';
+      }
+      if (f.beneficiario_telefono.replace(/\D/g, '') !== '' && f.beneficiario_telefono.replace(/\D/g, '') === f.celular.replace(/\D/g, '')) {
+        return 'El teléfono del contacto de emergencia no puede ser el mismo que tu celular. Escribe el de otra persona.';
+      }
     }
     if (!catSel || !catSelValida) return 'Elige una categoría.';
     if (f.requiere_factura && (!f.factura_nombre.trim() || !f.factura_cedula.trim() || !pareceCorreo(f.factura_email))) return 'Completa los datos de factura.';
@@ -287,7 +297,7 @@ export default function FormularioEvento({ slug }: { slug: string }) {
                 <Seccion titulo={mod.es_menores ? '3. Persona responsable' : '3. Contacto de emergencia'}>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <Campo etiqueta="Nombre completo *"><input className={inputCls} value={f.beneficiario_nombre} maxLength={60} onChange={(e) => set('beneficiario_nombre', e.target.value)} /></Campo>
-                    <Campo etiqueta="Cédula"><input className={inputCls} value={f.beneficiario_cedula} onChange={(e) => set('beneficiario_cedula', sanitizeCedula(e.target.value))} /></Campo>
+                    <Campo etiqueta={mod.es_menores ? 'Cédula *' : 'Cédula'}><input className={inputCls} value={f.beneficiario_cedula} onChange={(e) => set('beneficiario_cedula', sanitizeCedulaSmart(e.target.value))} /></Campo>
                     <Campo etiqueta="Teléfono *"><input type="tel" className={inputCls} value={f.beneficiario_telefono} onChange={(e) => set('beneficiario_telefono', e.target.value.replace(/[^\d+\-\s]/g, '').slice(0, 20))} /></Campo>
                     <Campo etiqueta="Parentesco *">
                       <select className={inputCls} value={f.beneficiario_parentesco} onChange={(e) => set('beneficiario_parentesco', e.target.value)}>
@@ -337,7 +347,7 @@ export default function FormularioEvento({ slug }: { slug: string }) {
                       {f.requiere_factura && (
                         <div className="mt-4 grid gap-4 sm:grid-cols-2">
                           <Campo etiqueta="Nombre o razón social *"><input className={inputCls} value={f.factura_nombre} maxLength={80} onChange={(e) => set('factura_nombre', e.target.value)} /></Campo>
-                          <Campo etiqueta="Cédula *"><input className={inputCls} value={f.factura_cedula} onChange={(e) => set('factura_cedula', sanitizeCedula(e.target.value))} /></Campo>
+                          <Campo etiqueta="Cédula *"><input className={inputCls} value={f.factura_cedula} onChange={(e) => set('factura_cedula', sanitizeCedulaSmart(e.target.value))} /></Campo>
                           <Campo etiqueta="Correo para la factura *"><input type="email" className={inputCls} value={f.factura_email} onChange={(e) => set('factura_email', e.target.value.trim())} /></Campo>
                         </div>
                       )}

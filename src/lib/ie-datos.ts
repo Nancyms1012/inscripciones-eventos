@@ -250,7 +250,8 @@ export async function reenviarCorreo(codigo: string): Promise<string> {
     });
     if (r.ok) return '';
     const j = await r.json().catch(() => ({}));
-    return (j as { error?: string }).error || 'No se pudo enviar el correo.';
+    const { error: e1, detalle } = j as { error?: string; detalle?: string };
+    return `${e1 || 'No se pudo enviar el correo.'}${detalle ? ` (${detalle})` : ''}`;
   } catch {
     return 'No se pudo contactar el servidor.';
   }

@@ -47,8 +47,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'No se pudo contactar el servicio de correo.' }, { status: 502 });
   }
   if (!resp.ok) {
-    console.error('Resend error', resp.status, await resp.text().catch(() => ''));
-    return NextResponse.json({ error: 'El servicio de correo rechazó el envío.' }, { status: 502 });
+    const texto = await resp.text().catch(() => '');
+    console.error('Resend error', resp.status, texto);
+    // El motivo exacto solo se muestra al personal con sesion
+    let motivo = '';
+    try { motivo = String((JSON.parse(texto) as { message?: string }).message || ''); } catch { motivo = texto.slice(0, 200); }
+    return NextResponse.json(
+      { error: 'El servicio de correo rechazó el envío.', ...(esPersonal ? { detalle: `Resend ${resp.status}: ${motivo}` } : {}) },
+      { status: 502 },
+    );
   }
   await supabase.rpc('ie_marcar_email', { p_codigo: codigo, p_ok: true });
   return NextResponse.json({ ok: true });
