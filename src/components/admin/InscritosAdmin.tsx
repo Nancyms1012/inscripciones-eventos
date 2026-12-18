@@ -53,6 +53,7 @@ export default function InscritosAdmin({ eventoId, rol }: { eventoId: string | n
 
   const filtradas = useMemo(() => {
     const q = normalizar(busqueda.trim());
+    const qLimpia = q.replace(/[-.\s]/g, '');
     return filas.filter((i) => {
       if (fModalidad && i.modalidad_id !== fModalidad) return false;
       if (fCategoria && i.categoria !== fCategoria) return false;
@@ -62,7 +63,7 @@ export default function InscritosAdmin({ eventoId, rol }: { eventoId: string | n
       if (soloSinCorreo && i.email_enviado) return false;
       if (!q) return true;
       const texto = normalizar([i.nombre, i.primer_apellido, i.segundo_apellido, i.numero_identificacion, i.codigo_inscripcion, i.email, i.equipo, i.dorsal, i.celular].join(' '));
-      return texto.includes(q);
+      return texto.includes(q) || (qLimpia.length >= 3 && texto.replace(/[-.\s]/g, '').includes(qLimpia));
     });
   }, [filas, busqueda, fModalidad, fCategoria, fPago, fMetodo, soloFactura, soloSinCorreo]);
 

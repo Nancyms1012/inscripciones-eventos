@@ -183,12 +183,14 @@ export default function CheckinAdmin({ eventoId, rol }: { eventoId: string | nul
 
   const lista = useMemo(() => {
     const q = normalizar(busqueda.trim());
+    const qLimpia = q.replace(/[-.\s]/g, '');
     return delDia.filter((i) => {
       if (filtro === 'hechos' && !hecho(i)) return false;
       if (filtro === 'pendientes' && hecho(i)) return false;
       if (filtroCat && `${i.modalidad} · ${i.categoria}` !== filtroCat) return false;
       if (!q) return true;
-      return normalizar([i.nombre, i.primer_apellido, i.segundo_apellido, i.numero_identificacion, i.codigo_inscripcion, i.dorsal].join(' ')).includes(q);
+      const texto = normalizar([i.nombre, i.primer_apellido, i.segundo_apellido, i.numero_identificacion, i.codigo_inscripcion, i.dorsal].join(' '));
+      return texto.includes(q) || (qLimpia.length >= 3 && texto.replace(/[-.\s]/g, '').includes(qLimpia));
     });
   }, [delDia, filtro, filtroCat, busqueda, hecho]);
 

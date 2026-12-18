@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import QRCode from 'react-qr-code';
 import { supabase } from '@/lib/supabase';
 import { formatoColones } from '@/lib/ie-publico';
+import { sanitizeCedulaSmart } from '@/lib/sanitize';
 import { Campo, btnPrimario, inputCls } from '@/components/admin/ui';
 
 interface Mi {
@@ -72,7 +73,7 @@ function Contenido() {
     const { data, error } = await supabase.rpc('ie_mis_inscripciones', { p_cedula: cedula.trim() });
     if (error) { setEstado('error'); return; }
     const filas = (data || []) as Mi[];
-    if (filas.length === 0) { setEstado('no'); setAviso('No encontramos inscripciones con esa cédula. Escríbela como la pusiste al inscribirte, o prueba con tu código.'); return; }
+    if (filas.length === 0) { setEstado('no'); setAviso('No encontramos inscripciones con esa cédula. Escríbela sin guiones, tal como la pusiste al inscribirte (9 números), o prueba con tu código.'); return; }
     setLista(filas); setEstado('listo');
   }
 
@@ -106,8 +107,8 @@ function Contenido() {
         </form>
       ) : (
         <form className="mt-4 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); porCedula(); }}>
-          <Campo etiqueta="Número de cédula o identificación" className="min-w-[14rem] flex-1">
-            <input className={inputCls} value={cedula} onChange={(e) => setCedula(e.target.value)} inputMode="text" autoComplete="off" placeholder="Como la escribiste al inscribirte" />
+          <Campo etiqueta="Número de cédula o identificación" ayuda="Escríbela sin guiones ni espacios, tal como la pusiste al inscribirte." className="min-w-[14rem] flex-1">
+            <input className={inputCls} value={cedula} onChange={(e) => setCedula(sanitizeCedulaSmart(e.target.value))} inputMode="text" autoComplete="off" placeholder="Sin guiones. Ej: 112345678" />
           </Campo>
           <button type="submit" className={btnPrimario}>Buscar mis inscripciones</button>
         </form>
