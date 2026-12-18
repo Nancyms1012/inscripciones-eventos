@@ -49,3 +49,7 @@ Copia de `formulario-inscripciones` (La Copa) que funcione igual pero **para cua
 - Worker `inscripciones-eventos` con Workers Builds conectado a GitHub (rama main). Build `npx opennextjs-cloudflare build`, deploy `npx opennextjs-cloudflare deploy`.
 - Problema conocido (dic 2026): tras el primer build, los push a main dejaron de disparar builds sin mostrar error. Se intento reconectar el repo en Settings > Build. Alternativa probada en otros proyectos de Nancy: desplegar por CLI con un token "Edit Cloudflare Workers" (no guardarlo).
 - Verificar publicacion: `curl -o /dev/null -w '%{http_code}' https://inscripciones-eventos.nancy-ms10.workers.dev/mi-inscripcion` debe dar 200.
+
+## Consulta por cedula (dic 2026)
+- `/mi-inscripcion` tiene dos pestanas: "Con mi codigo" y "Con mi cedula" (cedula + fecha de nacimiento, funcion `ie_mis_inscripciones` en supabase/ie_schema.sql; devuelve hasta 20 inscripciones y ningun dato sensible). Se pide la fecha de nacimiento a proposito para que no cualquiera vea la inscripcion de otra persona. Requiere re-ejecutar ie_schema.sql en Supabase.
+- Subdominio: https://inscripciones-eventos.raceclubhub.com (Cloudflare > Workers > Domains).

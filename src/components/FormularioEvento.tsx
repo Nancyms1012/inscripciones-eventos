@@ -190,7 +190,10 @@ export default function FormularioEvento({ slug }: { slug: string }) {
           </div>
         </div>
         {ev.descripcion && <p className="mt-3 whitespace-pre-line text-sm text-slate-700">{ev.descripcion}</p>}
-        {ev.campos.lista_publica !== 'no' && <Link href={`/e/${ev.slug}/inscritos`} className="mt-2 inline-block text-sm font-semibold text-blue-700 underline">Ver quiénes ya se inscribieron</Link>}
+        <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm font-semibold">
+          {ev.campos.lista_publica !== 'no' && <Link href={`/e/${ev.slug}/inscritos`} className="text-blue-700 underline">Ver quiénes ya se inscribieron</Link>}
+          <Link href="/mi-inscripcion" className="text-blue-700 underline">¿Ya te inscribiste? Consulta tu inscripción</Link>
+        </div>
       </header>
 
       {cerradoEvento ? (

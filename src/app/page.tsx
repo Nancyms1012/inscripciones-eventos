@@ -66,6 +66,12 @@ export default function Inicio() {
         })}
       </ul>
 
+      <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-700">
+        ¿Ya te inscribiste?{' '}
+        <Link href="/mi-inscripcion" className="font-semibold text-blue-700 underline">Consulta tu inscripción y tu código QR</Link>
+        {' '}con tu código o con tu cédula.
+      </div>
+
       <footer className="mt-12 border-t border-slate-200 pt-4 text-xs text-slate-400">
         <Link href="/admin" className="hover:underline">Administración</Link>
       </footer>
