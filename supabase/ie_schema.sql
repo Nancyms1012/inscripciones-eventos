@@ -428,9 +428,10 @@ returns void language sql volatile security definer set search_path = public as 
      and (public.ie_es_staff() or creado_en > now() - interval '2 hours')
 $$;
 
--- Recuperar la inscripcion sin el codigo: cedula + fecha de nacimiento (dos datos que solo la persona conoce).
--- Devuelve solo datos no sensibles y nunca mas de 20 inscripciones.
-create or replace function public.ie_mis_inscripciones(p_cedula text, p_nacimiento date)
+-- Recuperar la inscripcion sin el codigo, solo con la cedula (decision de Nancy).
+-- Devuelve solo datos no sensibles (nunca correo, telefono, cedula ni nacimiento) y no mas de 20 inscripciones.
+drop function if exists public.ie_mis_inscripciones(text);
+create or replace function public.ie_mis_inscripciones(p_cedula text)
 returns jsonb language sql stable security definer set search_path = public as $$
   select coalesce(jsonb_agg(x.j order by x.creado), '[]'::jsonb) from (
     select i.creado_en as creado, jsonb_build_object(
@@ -443,10 +444,8 @@ returns jsonb language sql stable security definer set search_path = public as $
     ) as j
     from public.ie_inscripciones i join public.ie_eventos e on e.id = i.evento_id
     where e.publicado
-      and p_nacimiento is not null
       and length(regexp_replace(coalesce(p_cedula, ''), '[^A-Za-z0-9]', '', 'g')) >= 5
       and upper(regexp_replace(i.numero_identificacion, '[^A-Za-z0-9]', '', 'g')) = upper(regexp_replace(p_cedula, '[^A-Za-z0-9]', '', 'g'))
-      and i.fecha_nacimiento = p_nacimiento
     order by i.creado_en desc
     limit 20
   ) x
@@ -454,10 +453,10 @@ $$;
 
 revoke all on function public.ie_inscribir(jsonb), public.ie_cupos(uuid), public.ie_mi_inscripcion(text),
   public.ie_lista_publica(uuid), public.ie_datos_correo(text), public.ie_marcar_email(text, boolean),
-  public.ie_generar_codigo(text), public.ie_mis_inscripciones(text, date) from public;
+  public.ie_generar_codigo(text), public.ie_mis_inscripciones(text) from public;
 grant execute on function public.ie_inscribir(jsonb), public.ie_cupos(uuid), public.ie_mi_inscripcion(text),
   public.ie_lista_publica(uuid), public.ie_datos_correo(text), public.ie_marcar_email(text, boolean),
-  public.ie_mis_inscripciones(text, date)
+  public.ie_mis_inscripciones(text)
   to anon, authenticated;
 grant execute on function public.ie_rol(), public.ie_es_admin(), public.ie_es_staff() to anon, authenticated;
 

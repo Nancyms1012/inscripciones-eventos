@@ -52,7 +52,6 @@ function Contenido() {
   const [modo, setModo] = useState<'codigo' | 'cedula'>('codigo');
   const [codigo, setCodigo] = useState(inicial);
   const [cedula, setCedula] = useState('');
-  const [nacimiento, setNacimiento] = useState('');
   const [estado, setEstado] = useState<Estado>('inicio');
   const [lista, setLista] = useState<Mi[]>([]);
   const [aviso, setAviso] = useState('');
@@ -69,12 +68,11 @@ function Contenido() {
   async function porCedula() {
     setAviso('');
     if (cedula.replace(/[^A-Za-z0-9]/g, '').length < 5) { setEstado('no'); setAviso('Escribe tu número de cédula o identificación.'); return; }
-    if (!nacimiento) { setEstado('no'); setAviso('Escribe tu fecha de nacimiento.'); return; }
     setEstado('cargando');
-    const { data, error } = await supabase.rpc('ie_mis_inscripciones', { p_cedula: cedula.trim(), p_nacimiento: nacimiento });
+    const { data, error } = await supabase.rpc('ie_mis_inscripciones', { p_cedula: cedula.trim() });
     if (error) { setEstado('error'); return; }
     const filas = (data || []) as Mi[];
-    if (filas.length === 0) { setEstado('no'); setAviso('No encontramos inscripciones con esa cédula y fecha de nacimiento. Revisa que sean los mismos datos que usaste al inscribirte.'); return; }
+    if (filas.length === 0) { setEstado('no'); setAviso('No encontramos inscripciones con esa cédula. Escríbela como la pusiste al inscribirte, o prueba con tu código.'); return; }
     setLista(filas); setEstado('listo');
   }
 
@@ -107,17 +105,11 @@ function Contenido() {
           <button type="submit" className={btnPrimario}>Consultar</button>
         </form>
       ) : (
-        <form className="mt-4 grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); porCedula(); }}>
-          <Campo etiqueta="Número de cédula o identificación">
+        <form className="mt-4 flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); porCedula(); }}>
+          <Campo etiqueta="Número de cédula o identificación" className="min-w-[14rem] flex-1">
             <input className={inputCls} value={cedula} onChange={(e) => setCedula(e.target.value)} inputMode="text" autoComplete="off" placeholder="Como la escribiste al inscribirte" />
           </Campo>
-          <Campo etiqueta="Fecha de nacimiento">
-            <input type="date" className={inputCls} value={nacimiento} onChange={(e) => setNacimiento(e.target.value)} />
-          </Campo>
-          <div className="sm:col-span-2">
-            <button type="submit" className={btnPrimario}>Buscar mis inscripciones</button>
-            <p className="mt-2 text-xs text-slate-500">Pedimos la fecha de nacimiento para proteger tus datos: así solo tú puedes ver tu inscripción.</p>
-          </div>
+          <button type="submit" className={btnPrimario}>Buscar mis inscripciones</button>
         </form>
       )}
 

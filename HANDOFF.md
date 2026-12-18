@@ -51,5 +51,5 @@ Copia de `formulario-inscripciones` (La Copa) que funcione igual pero **para cua
 - Verificar publicacion: `curl -o /dev/null -w '%{http_code}' https://inscripciones-eventos.nancy-ms10.workers.dev/mi-inscripcion` debe dar 200.
 
 ## Consulta por cedula (dic 2026)
-- `/mi-inscripcion` tiene dos pestanas: "Con mi codigo" y "Con mi cedula" (cedula + fecha de nacimiento, funcion `ie_mis_inscripciones` en supabase/ie_schema.sql; devuelve hasta 20 inscripciones y ningun dato sensible). Se pide la fecha de nacimiento a proposito para que no cualquiera vea la inscripcion de otra persona. Requiere re-ejecutar ie_schema.sql en Supabase.
+- `/mi-inscripcion` tiene dos pestanas: "Con mi codigo" y "Con mi cedula" (SOLO cedula, decision de Nancy; funcion `ie_mis_inscripciones(p_cedula text)` en supabase/ie_schema.sql; devuelve hasta 20 inscripciones y ningun dato sensible). Se propuso pedir tambien la fecha de nacimiento por seguridad y Nancy prefirio solo cedula: cualquiera que sepa una cedula puede ver el nombre, categoria, dorsal, estado de pago y QR de esa persona. Si hiciera falta endurecerlo, agregar la fecha de nacimiento. Requiere re-ejecutar ie_schema.sql en Supabase (borra la version anterior de dos parametros).
 - Subdominio: https://inscripciones-eventos.raceclubhub.com (Cloudflare > Workers > Domains).
