@@ -71,7 +71,13 @@ function Contenido() {
     if (cedula.replace(/[^A-Za-z0-9]/g, '').length < 5) { setEstado('no'); setAviso('Escribe tu número de cédula o identificación.'); return; }
     setEstado('cargando');
     const { data, error } = await supabase.rpc('ie_mis_inscripciones', { p_cedula: cedula.trim() });
-    if (error) { setEstado('error'); return; }
+    if (error) {
+      setEstado('no');
+      setAviso(error.code === 'PGRST202'
+        ? 'La búsqueda por cédula todavía no está activada en el sistema. Mientras tanto, usa tu código o pídelo a la organización.'
+        : 'No se pudo consultar. Intenta de nuevo en un momento.');
+      return;
+    }
     const filas = (data || []) as Mi[];
     if (filas.length === 0) { setEstado('no'); setAviso('No encontramos inscripciones con esa cédula. Escríbela sin guiones, tal como la pusiste al inscribirte (9 números), o prueba con tu código.'); return; }
     setLista(filas); setEstado('listo');
