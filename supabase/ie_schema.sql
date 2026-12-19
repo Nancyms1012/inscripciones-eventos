@@ -10,10 +10,14 @@
 --   * Publico (llave anon): solo LEE eventos publicados con sus modalidades y
 --     categorias, y se inscribe unicamente mediante la funcion ie_inscribir().
 --     No puede leer inscripciones, cedulas ni correos.
---   * Personal con login (tabla ie_admins): rol admin / operador / juez.
---       admin    = todo
---       operador = ve inscripciones y registra check-in
---       juez     = solo lectura de inscripciones y check-in
+--   * Personal con login. Dos niveles:
+--       - ie_admins (rol admin) = administrador general: ve y maneja TODOS los eventos.
+--       - ie_evento_staff = personal de UN evento (organizador / operador / juez): solo ve
+--         y maneja los eventos que el administrador le asigno.
+--           organizador = configura el evento, ve y edita inscripciones, confirma pagos y hace check-in
+--           operador    = ve inscripciones, confirma pagos y hace check-in
+--           juez        = solo lectura
+--         Crear y borrar eventos es solo del administrador general.
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
@@ -33,11 +37,6 @@ $$;
 create or replace function public.ie_es_admin()
 returns boolean language sql stable security definer set search_path = public as $$
   select coalesce((select rol = 'admin' from public.ie_admins where user_id = auth.uid()), false)
-$$;
-
-create or replace function public.ie_es_staff()
-returns boolean language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.ie_admins where user_id = auth.uid())
 $$;
 
 create or replace function public.ie_toca_actualizado()
@@ -183,9 +182,101 @@ create trigger ie_insc_actualizado before update on public.ie_inscripciones
   for each row execute function public.ie_toca_actualizado();
 
 -- ---------------------------------------------------------------------
+-- 2b. Personal por evento (el organizador solo ve SU evento)
+-- ---------------------------------------------------------------------
+create table if not exists public.ie_evento_staff (
+  evento_id uuid not null references public.ie_eventos(id) on delete cascade,
+  user_id   uuid not null references auth.users(id) on delete cascade,
+  rol       text not null check (rol in ('organizador', 'operador', 'juez')),
+  creado_en timestamptz not null default now(),
+  primary key (evento_id, user_id)
+);
+create index if not exists ie_staff_user_idx on public.ie_evento_staff (user_id);
+
+-- Rol de la persona con sesion en un evento: 'admin' (general), 'organizador', 'operador', 'juez' o null
+create or replace function public.ie_rol_evento(p_evento uuid)
+returns text language sql stable security definer set search_path = public as $$
+  select case when public.ie_es_admin() then 'admin'
+              else (select s.rol from public.ie_evento_staff s where s.evento_id = p_evento and s.user_id = auth.uid()) end
+$$;
+create or replace function public.ie_puede_ver(p_evento uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select public.ie_rol_evento(p_evento) is not null
+$$;
+create or replace function public.ie_puede_operar(p_evento uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce(public.ie_rol_evento(p_evento) in ('admin', 'organizador', 'operador'), false)
+$$;
+create or replace function public.ie_puede_gestionar(p_evento uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce(public.ie_rol_evento(p_evento) in ('admin', 'organizador'), false)
+$$;
+
+-- "Es personal": administrador general o asignado a algun evento
+create or replace function public.ie_es_staff()
+returns boolean language sql stable security definer set search_path = public as $$
+  select public.ie_es_admin() or exists (select 1 from public.ie_evento_staff where user_id = auth.uid())
+$$;
+
+-- A que tiene acceso la persona con sesion (para armar el menu)
+create or replace function public.ie_mi_acceso()
+returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'admin', public.ie_es_admin(),
+    'eventos', coalesce((select jsonb_agg(jsonb_build_object('evento_id', s.evento_id, 'rol', s.rol))
+                           from public.ie_evento_staff s where s.user_id = auth.uid()), '[]'::jsonb))
+$$;
+
+-- Eventos de la persona con sesion: todos si es administradora; si no, solo los asignados
+create or replace function public.ie_mis_eventos()
+returns setof public.ie_eventos language sql stable security definer set search_path = public as $$
+  select e.* from public.ie_eventos e
+   where public.ie_es_admin()
+      or exists (select 1 from public.ie_evento_staff s where s.evento_id = e.id and s.user_id = auth.uid())
+   order by e.creado_en desc
+$$;
+
+-- Equipo de un evento (solo lo ve quien puede gestionarlo)
+create or replace function public.ie_staff_evento(p_evento uuid)
+returns table (user_id uuid, email text, rol text)
+language sql stable security definer set search_path = public, auth as $$
+  select s.user_id, u.email::text, s.rol
+    from public.ie_evento_staff s join auth.users u on u.id = s.user_id
+   where s.evento_id = p_evento and public.ie_puede_gestionar(p_evento)
+   order by s.rol, u.email
+$$;
+
+-- Asignar a alguien (que ya tenga usuario) a un evento. Solo el administrador nombra organizadores.
+create or replace function public.ie_agregar_staff(p_evento uuid, p_email text, p_rol text)
+returns void language plpgsql volatile security definer set search_path = public, auth as $$
+declare uid uuid; actual text;
+begin
+  if not public.ie_puede_gestionar(p_evento) then raise exception 'SIN_PERMISO'; end if;
+  if p_rol not in ('organizador', 'operador', 'juez') then raise exception 'ROL_INVALIDO'; end if;
+  if p_rol = 'organizador' and not public.ie_es_admin() then raise exception 'SOLO_ADMIN'; end if;
+  select id into uid from auth.users where lower(email) = lower(btrim(p_email));
+  if uid is null then raise exception 'USUARIO_NO_ENCONTRADO'; end if;
+  select rol into actual from public.ie_evento_staff where evento_id = p_evento and user_id = uid;
+  if actual = 'organizador' and not public.ie_es_admin() then raise exception 'SOLO_ADMIN'; end if;
+  insert into public.ie_evento_staff (evento_id, user_id, rol) values (p_evento, uid, p_rol)
+  on conflict (evento_id, user_id) do update set rol = excluded.rol;
+end $$;
+
+create or replace function public.ie_quitar_staff(p_evento uuid, p_user uuid)
+returns void language plpgsql volatile security definer set search_path = public as $$
+declare actual text;
+begin
+  if not public.ie_puede_gestionar(p_evento) then raise exception 'SIN_PERMISO'; end if;
+  select rol into actual from public.ie_evento_staff where evento_id = p_evento and user_id = p_user;
+  if actual = 'organizador' and not public.ie_es_admin() then raise exception 'SOLO_ADMIN'; end if;
+  delete from public.ie_evento_staff where evento_id = p_evento and user_id = p_user;
+end $$;
+
+-- ---------------------------------------------------------------------
 -- 3. Seguridad (RLS)
 -- ---------------------------------------------------------------------
 alter table public.ie_admins        enable row level security;
+alter table public.ie_evento_staff  enable row level security;  -- sin politicas: solo se usa mediante funciones
 alter table public.ie_eventos       enable row level security;
 alter table public.ie_modalidades   enable row level security;
 alter table public.ie_categorias    enable row level security;
@@ -194,7 +285,7 @@ alter table public.ie_checkins      enable row level security;
 
 -- Permisos de tabla: el publico solo lee la configuracion publicada
 revoke all on public.ie_admins, public.ie_eventos, public.ie_modalidades, public.ie_categorias,
-              public.ie_inscripciones, public.ie_checkins from anon, authenticated;
+              public.ie_inscripciones, public.ie_checkins, public.ie_evento_staff from anon, authenticated;
 grant select on public.ie_eventos, public.ie_modalidades, public.ie_categorias to anon;
 grant select, insert, update, delete on public.ie_eventos, public.ie_modalidades, public.ie_categorias,
               public.ie_inscripciones, public.ie_checkins, public.ie_admins to authenticated;
@@ -207,49 +298,60 @@ drop policy if exists ie_admins_yo on public.ie_admins;
 create policy ie_admins_yo on public.ie_admins for select to authenticated
   using (user_id = auth.uid());
 
--- Eventos / modalidades / categorias: publico lee lo publicado; admin escribe todo
+-- Eventos / modalidades / categorias: el publico lee lo publicado; el personal ve y maneja SOLO sus eventos
 drop policy if exists ie_eventos_publico on public.ie_eventos;
 create policy ie_eventos_publico on public.ie_eventos for select to anon, authenticated
-  using (publicado or public.ie_es_staff());
+  using (publicado or public.ie_puede_ver(id));
 drop policy if exists ie_eventos_admin on public.ie_eventos;
-create policy ie_eventos_admin on public.ie_eventos for all to authenticated
-  using (public.ie_es_admin()) with check (public.ie_es_admin());
+drop policy if exists ie_eventos_insertar on public.ie_eventos;
+create policy ie_eventos_insertar on public.ie_eventos for insert to authenticated
+  with check (public.ie_es_admin());
+drop policy if exists ie_eventos_actualizar on public.ie_eventos;
+create policy ie_eventos_actualizar on public.ie_eventos for update to authenticated
+  using (public.ie_puede_gestionar(id)) with check (public.ie_puede_gestionar(id));
+drop policy if exists ie_eventos_borrar on public.ie_eventos;
+create policy ie_eventos_borrar on public.ie_eventos for delete to authenticated
+  using (public.ie_es_admin());
 
 drop policy if exists ie_modalidades_publico on public.ie_modalidades;
 create policy ie_modalidades_publico on public.ie_modalidades for select to anon, authenticated
-  using (exists (select 1 from public.ie_eventos e where e.id = evento_id and (e.publicado or public.ie_es_staff())));
+  using (exists (select 1 from public.ie_eventos e where e.id = evento_id and (e.publicado or public.ie_puede_ver(e.id))));
 drop policy if exists ie_modalidades_admin on public.ie_modalidades;
-create policy ie_modalidades_admin on public.ie_modalidades for all to authenticated
-  using (public.ie_es_admin()) with check (public.ie_es_admin());
+drop policy if exists ie_modalidades_gestionar on public.ie_modalidades;
+create policy ie_modalidades_gestionar on public.ie_modalidades for all to authenticated
+  using (public.ie_puede_gestionar(evento_id)) with check (public.ie_puede_gestionar(evento_id));
 
 drop policy if exists ie_categorias_publico on public.ie_categorias;
 create policy ie_categorias_publico on public.ie_categorias for select to anon, authenticated
-  using (exists (select 1 from public.ie_eventos e where e.id = evento_id and (e.publicado or public.ie_es_staff())));
+  using (exists (select 1 from public.ie_eventos e where e.id = evento_id and (e.publicado or public.ie_puede_ver(e.id))));
 drop policy if exists ie_categorias_admin on public.ie_categorias;
-create policy ie_categorias_admin on public.ie_categorias for all to authenticated
-  using (public.ie_es_admin()) with check (public.ie_es_admin());
+drop policy if exists ie_categorias_gestionar on public.ie_categorias;
+create policy ie_categorias_gestionar on public.ie_categorias for all to authenticated
+  using (public.ie_puede_gestionar(evento_id)) with check (public.ie_puede_gestionar(evento_id));
 
--- Inscripciones: el personal las ve; solo admin y operador las modifican; solo admin las borra
+-- Inscripciones: se ven solo las de tus eventos; operan (editar, confirmar pago) organizador y operador;
+-- borran organizador y administrador; crear a mano solo el administrador general
 drop policy if exists ie_insc_ver on public.ie_inscripciones;
 create policy ie_insc_ver on public.ie_inscripciones for select to authenticated
-  using (public.ie_es_staff());
+  using (public.ie_puede_ver(evento_id));
 drop policy if exists ie_insc_editar on public.ie_inscripciones;
 create policy ie_insc_editar on public.ie_inscripciones for update to authenticated
-  using (public.ie_rol() in ('admin', 'operador')) with check (public.ie_rol() in ('admin', 'operador'));
+  using (public.ie_puede_operar(evento_id)) with check (public.ie_puede_operar(evento_id));
 drop policy if exists ie_insc_borrar on public.ie_inscripciones;
 create policy ie_insc_borrar on public.ie_inscripciones for delete to authenticated
-  using (public.ie_es_admin());
+  using (public.ie_puede_gestionar(evento_id));
 drop policy if exists ie_insc_crear_admin on public.ie_inscripciones;
 create policy ie_insc_crear_admin on public.ie_inscripciones for insert to authenticated
   with check (public.ie_es_admin());
 
--- Check-in
+-- Check-in: el de las inscripciones de tus eventos
 drop policy if exists ie_checkins_ver on public.ie_checkins;
 create policy ie_checkins_ver on public.ie_checkins for select to authenticated
-  using (public.ie_es_staff());
+  using (exists (select 1 from public.ie_inscripciones i where i.id = inscripcion_id and public.ie_puede_ver(i.evento_id)));
 drop policy if exists ie_checkins_escribir on public.ie_checkins;
 create policy ie_checkins_escribir on public.ie_checkins for all to authenticated
-  using (public.ie_rol() in ('admin', 'operador')) with check (public.ie_rol() in ('admin', 'operador'));
+  using (exists (select 1 from public.ie_inscripciones i where i.id = inscripcion_id and public.ie_puede_operar(i.evento_id)))
+  with check (exists (select 1 from public.ie_inscripciones i where i.id = inscripcion_id and public.ie_puede_operar(i.evento_id)));
 
 -- ---------------------------------------------------------------------
 -- 4. Funciones publicas (la unica via de escritura del publico)
@@ -418,14 +520,14 @@ returns jsonb language sql stable security definer set search_path = public as $
   )
   from public.ie_inscripciones i join public.ie_eventos e on e.id = i.evento_id
   where i.codigo_inscripcion = upper(btrim(p_codigo))
-    and (public.ie_es_staff() or i.creado_en > now() - interval '2 hours')
+    and (public.ie_puede_operar(i.evento_id) or i.creado_en > now() - interval '2 hours')
 $$;
 
 create or replace function public.ie_marcar_email(p_codigo text, p_ok boolean)
 returns void language sql volatile security definer set search_path = public as $$
   update public.ie_inscripciones set email_enviado = p_ok
    where codigo_inscripcion = upper(btrim(p_codigo))
-     and (public.ie_es_staff() or creado_en > now() - interval '2 hours')
+     and (public.ie_puede_operar(evento_id) or creado_en > now() - interval '2 hours')
 $$;
 
 -- Recuperar la inscripcion sin el codigo, solo con la cedula (decision de Nancy).
@@ -459,6 +561,12 @@ grant execute on function public.ie_inscribir(jsonb), public.ie_cupos(uuid), pub
   public.ie_mis_inscripciones(text)
   to anon, authenticated;
 grant execute on function public.ie_rol(), public.ie_es_admin(), public.ie_es_staff() to anon, authenticated;
+grant execute on function public.ie_rol_evento(uuid), public.ie_puede_ver(uuid), public.ie_puede_operar(uuid),
+  public.ie_puede_gestionar(uuid) to anon, authenticated;
+revoke all on function public.ie_mi_acceso(), public.ie_mis_eventos(), public.ie_staff_evento(uuid),
+  public.ie_agregar_staff(uuid, text, text), public.ie_quitar_staff(uuid, uuid) from public;
+grant execute on function public.ie_mi_acceso(), public.ie_mis_eventos(), public.ie_staff_evento(uuid),
+  public.ie_agregar_staff(uuid, text, text), public.ie_quitar_staff(uuid, uuid) to authenticated;
 
 -- ---------------------------------------------------------------------
 -- 5. Comprobantes de pago (SINPE): el publico sube, solo el personal ve
@@ -473,7 +581,8 @@ create policy ie_comprobantes_subir on storage.objects for insert to anon, authe
   with check (bucket_id = 'ie-comprobantes');
 drop policy if exists ie_comprobantes_ver on storage.objects;
 create policy ie_comprobantes_ver on storage.objects for select to authenticated
-  using (bucket_id = 'ie-comprobantes' and public.ie_es_staff());
+  using (bucket_id = 'ie-comprobantes' and exists (
+    select 1 from public.ie_eventos e where e.slug = split_part(name, '/', 1) and public.ie_puede_ver(e.id)));
 
 -- ---------------------------------------------------------------------
 -- 6. Despues de correr este archivo: dar permiso de administrador a tu usuario

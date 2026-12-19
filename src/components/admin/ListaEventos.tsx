@@ -2,9 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { contarInscritosPorEvento, listarEventos } from '@/lib/ie-datos';
+import { contarInscritosPorEvento, listarEventosMios, puedeGestionar, puedeOperar, rolEn, type Acceso } from '@/lib/ie-datos';
 import type { Evento } from '@/lib/ie-types';
-import type { Rol } from '@/lib/ie-datos';
 import { Aviso, btnPrimario, btnSecundario } from './ui';
 
 function rangoFechas(e: Evento): string {
@@ -13,14 +12,14 @@ function rangoFechas(e: Evento): string {
   return e.fecha_fin && e.fecha_fin !== e.fecha_inicio ? `${f(e.fecha_inicio)} – ${f(e.fecha_fin)}` : f(e.fecha_inicio);
 }
 
-export default function ListaEventos({ rol = 'admin' }: { rol?: Rol }) {
+export default function ListaEventos({ acceso }: { acceso: Acceso }) {
   const [eventos, setEventos] = useState<Evento[] | null>(null);
   const [conteo, setConteo] = useState<Record<string, number>>({});
   const [error, setError] = useState('');
 
   useEffect(() => {
     (async () => {
-      const r = await listarEventos();
+      const r = await listarEventosMios();
       setError(r.error);
       setEventos(r.eventos);
       if (!r.error) setConteo(await contarInscritosPorEvento());
@@ -30,13 +29,13 @@ export default function ListaEventos({ rol = 'admin' }: { rol?: Rol }) {
   return (
     <div className="mt-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-slate-900">Eventos</h1>
-        {rol === 'admin' && <Link href="/admin/evento" className={btnPrimario}>+ Nuevo evento</Link>}
+        <h1 className="text-2xl font-bold text-slate-900">{acceso.admin ? 'Eventos' : 'Mis eventos'}</h1>
+        {acceso.admin && <Link href="/admin/evento" className={btnPrimario}>+ Nuevo evento</Link>}
       </div>
       {error && <div className="mt-4"><Aviso tipo="error">{error}</Aviso></div>}
       {eventos === null && !error && <p className="mt-6 text-sm text-slate-500">Cargando...</p>}
       {eventos && eventos.length === 0 && !error && (
-        <p className="mt-6 text-sm text-slate-600">Todavía no hay eventos. Crea el primero con el botón &ldquo;Nuevo evento&rdquo;.</p>
+        <p className="mt-6 text-sm text-slate-600">{acceso.admin ? 'Todavía no hay eventos. Crea el primero con el botón "Nuevo evento".' : 'Todavía no tienes eventos asignados.'}</p>
       )}
       <ul className="mt-4 space-y-3">
         {(eventos || []).map((e) => (
@@ -65,8 +64,8 @@ export default function ListaEventos({ rol = 'admin' }: { rol?: Rol }) {
               <p className="mt-1 text-xs text-slate-400">/e/{e.slug}</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Link href={`/admin/inscritos?id=${e.id}`} className={btnPrimario}>Ver inscritos ({conteo[e.id] || 0})</Link>
-                <Link href={`/admin/checkin?id=${e.id}`} className={btnSecundario}>Check-in</Link>
-                {rol === 'admin' && <Link href={`/admin/evento?id=${e.id}`} className={btnSecundario}>Configurar</Link>}
+                {puedeOperar(rolEn(acceso, e.id)) && <Link href={`/admin/checkin?id=${e.id}`} className={btnSecundario}>Check-in</Link>}
+                {puedeGestionar(rolEn(acceso, e.id)) && <Link href={`/admin/evento?id=${e.id}`} className={btnSecundario}>Configurar</Link>}
               </div>
             </div>
           </li>

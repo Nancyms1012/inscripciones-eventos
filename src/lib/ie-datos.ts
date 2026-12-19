@@ -3,10 +3,38 @@ import { supabase } from './supabase';
 import { CAMPOS_DEFECTO, PAGOS_DEFECTO } from './ie-constantes';
 import type { Categoria, Evento, Inscripcion, Modalidad } from './ie-types';
 
-export type Rol = 'admin' | 'operador' | 'juez';
+export type Rol = 'admin' | 'organizador' | 'operador' | 'juez';
+
+/** A que tiene acceso la persona con sesion: administradora general o personal de ciertos eventos */
+export interface Acceso {
+  admin: boolean;
+  eventos: { evento_id: string; rol: Exclude<Rol, 'admin'> }[];
+  /** true si la base de datos todavia no tiene los permisos por evento (version anterior) */
+  legacy?: boolean;
+}
+
+export function rolEn(a: Acceso | null, eventoId: string | null): Rol | null {
+  if (!a || !eventoId) return null;
+  if (a.admin) return 'admin';
+  return a.eventos.find((e) => e.evento_id === eventoId)?.rol ?? null;
+}
+export const puedeOperar = (r: Rol | null): boolean => r === 'admin' || r === 'organizador' || r === 'operador';
+export const puedeGestionar = (r: Rol | null): boolean => r === 'admin' || r === 'organizador';
+
+export function etiquetaAcceso(a: Acceso): string {
+  if (a.admin) return 'administradora general';
+  const roles = a.eventos.map((e) => e.rol);
+  if (roles.includes('organizador')) return 'organizador';
+  if (roles.includes('operador')) return 'operador';
+  return 'juez';
+}
 
 export function mensajeError(e: { message?: string; code?: string } | null | undefined): string {
   if (!e) return '';
+  if (/USUARIO_NO_ENCONTRADO/.test(e.message || '')) return 'No hay ningún usuario con ese correo. Primero hay que crearlo en Supabase (Authentication > Users).';
+  if (/SOLO_ADMIN/.test(e.message || '')) return 'Solo la administradora general puede nombrar o cambiar organizadores.';
+  if (/SIN_PERMISO/.test(e.message || '')) return 'No tienes permiso para esto en este evento.';
+  if (/ROL_INVALIDO/.test(e.message || '')) return 'Rol no válido.';
   if (/abort|timed? ?out|failed to fetch|networkerror|load failed/i.test(e.message || '')) {
     return 'No hubo respuesta del servidor. Revisa tu conexión e inténtalo de nuevo (si sigue igual, recarga la página).';
   }
@@ -21,12 +49,21 @@ export function mensajeError(e: { message?: string; code?: string } | null | und
   return e.message || 'Error desconocido';
 }
 
-export async function obtenerRol(): Promise<Rol | null> {
+export async function obtenerAcceso(): Promise<Acceso | null> {
   const { data: u } = await supabase.auth.getUser();
   if (!u.user) return null;
-  const { data, error } = await supabase.from('ie_admins').select('rol').eq('user_id', u.user.id).maybeSingle();
-  if (error || !data) return null;
-  return data.rol as Rol;
+  const { data, error } = await supabase.rpc('ie_mi_acceso');
+  if (error) {
+    if (error.code === 'PGRST202') {
+      // La base todavia no tiene los permisos por evento: comportamiento anterior (solo administradora)
+      const { data: a } = await supabase.from('ie_admins').select('rol').eq('user_id', u.user.id).maybeSingle();
+      return a && a.rol === 'admin' ? { admin: true, eventos: [], legacy: true } : null;
+    }
+    return null;
+  }
+  const acc = data as Acceso;
+  if (!acc.admin && (!acc.eventos || acc.eventos.length === 0)) return null;
+  return { admin: !!acc.admin, eventos: acc.eventos || [] };
 }
 
 function normalizarEvento(e: Evento): Evento {
@@ -255,4 +292,37 @@ export async function reenviarCorreo(codigo: string): Promise<string> {
   } catch {
     return 'No se pudo contactar el servidor.';
   }
+}
+
+
+// ---------------------------------------------------------------------
+// Eventos propios y equipo de cada evento
+// ---------------------------------------------------------------------
+
+/** Eventos que la persona puede ver: todos si es administradora; si no, solo los asignados */
+export async function listarEventosMios(): Promise<{ eventos: Evento[]; error: string }> {
+  const { data, error } = await supabase.rpc('ie_mis_eventos');
+  if (error) {
+    if (error.code === 'PGRST202') return listarEventos();
+    return { eventos: [], error: mensajeError(error) };
+  }
+  return { eventos: ((data || []) as Evento[]).map(normalizarEvento), error: '' };
+}
+
+export interface MiembroEquipo { user_id: string; email: string; rol: 'organizador' | 'operador' | 'juez' }
+
+export async function listarEquipo(eventoId: string): Promise<{ miembros: MiembroEquipo[]; error: string }> {
+  const { data, error } = await supabase.rpc('ie_staff_evento', { p_evento: eventoId });
+  if (error) return { miembros: [], error: error.code === 'PGRST202' ? 'Falta actualizar la base de datos (ejecutar supabase/ie_schema.sql).' : mensajeError(error) };
+  return { miembros: (data || []) as MiembroEquipo[], error: '' };
+}
+
+export async function agregarMiembro(eventoId: string, email: string, rol: string): Promise<string> {
+  const { error } = await supabase.rpc('ie_agregar_staff', { p_evento: eventoId, p_email: email.trim(), p_rol: rol });
+  return error ? mensajeError(error) : '';
+}
+
+export async function quitarMiembro(eventoId: string, userId: string): Promise<string> {
+  const { error } = await supabase.rpc('ie_quitar_staff', { p_evento: eventoId, p_user: userId });
+  return error ? mensajeError(error) : '';
 }

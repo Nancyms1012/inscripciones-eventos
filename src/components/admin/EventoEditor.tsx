@@ -8,6 +8,7 @@ import {
 import { CAMPOS_DEFECTO, PAGOS_DEFECTO, TIPOS_EVENTO, camposParaTipo, slugify } from '@/lib/ie-constantes';
 import type { Categoria, DiaEvento, Evento, Modalidad } from '@/lib/ie-types';
 import ModalidadesCategorias from './ModalidadesCategorias';
+import EquipoEvento from './EquipoEvento';
 import { Aviso, btnPeligro, btnPrimario, btnSecundario, Campo, CampoCierre, inputCls, Interruptor, Seccion } from './ui';
 
 function eventoNuevo(): EventoEditable {
@@ -20,7 +21,7 @@ function eventoNuevo(): EventoEditable {
   };
 }
 
-export default function EventoEditor({ id }: { id: string | null }) {
+export default function EventoEditor({ id, esAdmin = false }: { id: string | null; esAdmin?: boolean }) {
   const router = useRouter();
   const [ev, setEv] = useState<EventoEditable | null>(id ? null : eventoNuevo());
   const [modalidades, setModalidades] = useState<Modalidad[]>([]);
@@ -258,8 +259,14 @@ export default function EventoEditor({ id }: { id: string | null }) {
         )}
       </Seccion>
 
+      {actual.id && (
+        <Seccion titulo="5. Equipo del evento" descripcion="Quién puede ver y manejar este evento. Cada persona solo ve los eventos a los que está asignada.">
+          <EquipoEvento eventoId={actual.id} esAdmin={esAdmin} />
+        </Seccion>
+      )}
+
       <div className="flex flex-wrap justify-between gap-3">
-        {actual.id ? <button onClick={borrar} className={btnPeligro}>Eliminar evento</button> : <span />}
+        {actual.id && esAdmin ? <button onClick={borrar} className={btnPeligro}>Eliminar evento</button> : <span />}
         <button onClick={guardar} disabled={guardando} className={btnPrimario}>{guardando ? 'Guardando...' : 'Guardar evento'}</button>
       </div>
     </div>

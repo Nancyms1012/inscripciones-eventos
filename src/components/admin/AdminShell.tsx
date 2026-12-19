@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
-import { obtenerRol, type Rol } from '@/lib/ie-datos';
+import { etiquetaAcceso, obtenerAcceso, type Acceso } from '@/lib/ie-datos';
 import { Aviso, btnPrimario, btnSecundario, inputCls, Campo } from './ui';
 
 function LoginForm() {
@@ -43,16 +43,16 @@ function LoginForm() {
   );
 }
 
-export default function AdminShell({ children, soloAdmin = true }: { children: (rol: Rol) => ReactNode; soloAdmin?: boolean }) {
+export default function AdminShell({ children, soloAdmin = true }: { children: (acceso: Acceso) => ReactNode; soloAdmin?: boolean }) {
   const [cargando, setCargando] = useState(true);
   const [email, setEmail] = useState<string | null>(null);
-  const [rol, setRol] = useState<Rol | null>(null);
+  const [acceso, setAcceso] = useState<Acceso | null>(null);
 
   const cargar = useCallback(async () => {
     const { data } = await supabase.auth.getSession();
     const usuario = data.session?.user;
     setEmail(usuario?.email ?? null);
-    setRol(usuario ? await obtenerRol() : null);
+    setAcceso(usuario ? await obtenerAcceso() : null);
     setCargando(false);
   }, []);
 
@@ -74,23 +74,23 @@ export default function AdminShell({ children, soloAdmin = true }: { children: (
     contenido = <p className="mt-16 text-center text-sm text-slate-500">Cargando...</p>;
   } else if (!email) {
     contenido = <LoginForm />;
-  } else if (!rol) {
+  } else if (!acceso) {
     contenido = (
       <div className="mx-auto mt-16 max-w-md space-y-4">
         <Aviso tipo="error">
-          Tu usuario ({email}) no tiene permiso de acceso. Pide al administrador que lo agregue en la tabla <code>ie_admins</code>.
+          Tu usuario ({email}) todavía no tiene acceso a ningún evento. Pide a la administradora que te asigne a tu evento.
         </Aviso>
         <button onClick={salir} className={btnSecundario}>Cerrar sesión</button>
       </div>
     );
-  } else if (soloAdmin && rol !== 'admin') {
+  } else if (soloAdmin && !acceso.admin) {
     contenido = (
       <div className="mx-auto mt-16 max-w-md">
-        <Aviso tipo="info">Esta sección es solo para administradores.</Aviso>
+        <Aviso tipo="info">Esta sección es solo para la administradora general.</Aviso>
       </div>
     );
   } else {
-    contenido = children(rol);
+    contenido = children(acceso);
   }
 
   return (
@@ -100,9 +100,9 @@ export default function AdminShell({ children, soloAdmin = true }: { children: (
         <div className="flex items-center gap-3 text-sm text-slate-600">
           <a href="/guia-crear-evento" target="_blank" rel="noopener noreferrer" className="hover:underline">Guía</a>
           <Link href="/" className="hover:underline">Ver sitio</Link>
-          {email && rol && (
+          {email && acceso && (
             <>
-              <span className="hidden sm:inline">{email} · {rol}</span>
+              <span className="hidden sm:inline">{email} · {etiquetaAcceso(acceso)}</span>
               <button onClick={salir} className={btnSecundario}>Salir</button>
             </>
           )}

@@ -19,7 +19,7 @@ Sí, todos los que quieras abiertos al mismo tiempo. Cada evento es independient
 - Los correos salen con el nombre de cada evento y los códigos llevan las primeras letras del enlace (por ejemplo `MED-ABC234`).
 - "Mi inscripción" con la cédula muestra todos los eventos en que esa persona está inscrita.
 
-Lo que es común a todos: quienes tienen acceso al admin (administradores y operadores) ven y administran **todos** los eventos. Todavía no existe la opción "este organizador solo ve su evento".
+**Cada organizador ve solo su evento.** La administradora general (vos) ve y maneja todos los eventos y es la única que los crea y los borra. Cada persona del equipo ve únicamente los eventos a los que vos la asignás (ver "Dar acceso a un organizador" más abajo). Si una persona intenta abrir un evento que no es suyo, el sistema no le muestra nada.
 
 ## Paso 0. Antes de empezar (una sola vez)
 
@@ -93,17 +93,23 @@ En `/admin`, tocá **Ver inscritos** en tu evento:
 - **Exportar CSV (Excel)**, que respeta los filtros.
 - Si alguien perdió su código, puede entrar a https://inscripciones-eventos.raceclubhub.com/mi-inscripcion y buscarse con su cédula.
 
+## Dar acceso a un organizador (o a otra persona del equipo)
+
+Solo la administradora general puede nombrar organizadores. Se hace en dos pasos:
+
+1. **Crear el usuario** de la persona, una sola vez, en Supabase: https://supabase.com/dashboard/project/ijqalxopeqyqfzwpfmfj/auth/users > **Add user** > **Create new user**. Escribí su correo y una contraseña, y marcá **Auto Confirm User**. Después le pasás el correo y la contraseña, y le sugerís que la cambie.
+2. **Asignarla a su evento**: en `/admin`, abrí el evento con **Configurar**, bajá hasta **5. Equipo del evento**, escribí su correo, elegí el rol y tocá **Agregar**.
+
+Los roles son por evento:
+- **Organizador**: configura el evento (datos, pagos, modalidades y categorías), ve y edita inscripciones, confirma pagos, borra inscripciones, envía correos, hace check-in y puede agregar operadores y jueces a su evento. No puede crear ni borrar eventos.
+- **Operador**: ve inscripciones, confirma pagos, edita datos y hace check-in. No configura el evento.
+- **Juez**: solo consulta.
+
+Cuando la persona entra a `/admin`, solo ve **Mis eventos** con los que tiene asignados. Para quitarle el acceso, tocá **Quitar** en la misma sección.
+
 ## Paso 6. El día del evento: check-in
 
-1. Quien atiende la recepción necesita un usuario. Creálo así:
-   - En Supabase: https://supabase.com/dashboard/project/ijqalxopeqyqfzwpfmfj/auth/users > **Add user** > **Create new user**. Escribí su correo y una contraseña, y marcá **Auto Confirm User**.
-   - En el SQL Editor (https://supabase.com/dashboard/project/ijqalxopeqyqfzwpfmfj/sql/new), cambiando el correo, ejecutá:
-     ```sql
-     insert into public.ie_admins (user_id, rol)
-     select id, 'operador' from auth.users where email = 'recepcion@correo.com'
-     on conflict (user_id) do update set rol = 'operador';
-     ```
-   - El operador puede hacer check-in, confirmar pagos y editar inscripciones, pero no eliminar ni configurar eventos.
+1. Quien atiende la recepción necesita un usuario con rol **Operador** en este evento. Se crea y se asigna como se explica en "Dar acceso a un organizador": usuario en Supabase y después **5. Equipo del evento** con rol Operador. El organizador del evento también puede agregar operadores por su cuenta, siempre que el usuario ya exista.
 2. La persona entra a `/admin`, toca **Check-in** en el evento y elige el día si hay varios.
 3. **Escanear QR con la cámara** (o escribir el código, o buscar por nombre o cédula). Si el pago está confirmado, el check-in se hace solo. Si está pendiente, la pantalla ofrece **Confirmar pago y hacer check-in**.
 4. Si se marca a alguien por error, **Deshacer check-in**.

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { actualizarInscripcion, borrarInscripcion, listarInscripciones, obtenerEvento, reenviarCorreo, type Rol } from '@/lib/ie-datos';
+import { actualizarInscripcion, borrarInscripcion, listarInscripciones, obtenerEvento, reenviarCorreo, puedeGestionar, puedeOperar, type Rol } from '@/lib/ie-datos';
 import { descargarCsv, inscripcionesACsv } from '@/lib/ie-csv';
 import type { Categoria, Evento, Inscripcion, Modalidad } from '@/lib/ie-types';
 import { formatoColones } from '@/lib/ie-publico';
@@ -37,8 +37,8 @@ export default function InscritosAdmin({ eventoId, rol }: { eventoId: string | n
   const [detalle, setDetalle] = useState<Inscripcion | null>(null);
   const [trabajando, setTrabajando] = useState<string | null>(null);
 
-  const puedeEditar = rol === 'admin' || rol === 'operador';
-  const puedeBorrar = rol === 'admin';
+  const puedeEditar = puedeOperar(rol);
+  const puedeBorrar = puedeGestionar(rol);
 
   const cargar = useCallback(async () => {
     if (!eventoId) return;
@@ -151,7 +151,7 @@ export default function InscritosAdmin({ eventoId, rol }: { eventoId: string | n
         </div>
         <div className="flex gap-2">
           <Link href={`/admin/checkin?id=${evento.id}`} className={btnPrimario}>Abrir check-in</Link>
-          {rol === 'admin' && <Link href={`/admin/evento?id=${evento.id}`} className={btnSecundario}>Configurar evento</Link>}
+          {puedeGestionar(rol) && <Link href={`/admin/evento?id=${evento.id}`} className={btnSecundario}>Configurar evento</Link>}
           <button onClick={cargar} className={btnSecundario}>Actualizar</button>
         </div>
       </div>

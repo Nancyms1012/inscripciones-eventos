@@ -18,3 +18,7 @@ Al empezar una sesion sobre este proyecto, leer primero `HANDOFF.md` y `README.m
 - Pendiente opcional: borrar referencia-lacopa/, crear el primer evento real, dar de alta operadores de recepcion, consolidado entre fechas.
 - Si el correo falla: el admin (Ver inscritos > detalle > Enviar correo) muestra el motivo de Resend. Una vez fue clave invalida; se arreglo creando una clave nueva (Sending access, dominio raceclubhub.com) y cargandola como Secret RESEND_API_KEY.
 - Trampas: fechas de cierre automatico vencidas cierran el evento (usar Quitar en el editor); pruebas visuales con navegador local en /inner_container/opt/playwright (ver HANDOFF); mover src/app/api antes de `EXPORT_ESTATICO=1`.
+
+## Permisos por evento (dic 2026)
+- Cada organizador/operador/juez ve SOLO los eventos que la administradora le asigna (tabla ie_evento_staff, seccion "5. Equipo del evento" del editor). Solo la administradora (ie_admins.rol = admin) crea y borra eventos. Ver HANDOFF.md, seccion "Permisos por evento".
+- Para activar en la base real hay que ejecutar de nuevo supabase/ie_schema.sql.

@@ -17,6 +17,8 @@ await db.exec(`
   alter table storage.objects enable row level security;
   grant usage on schema public, auth to anon, authenticated;
   grant select on auth.users to authenticated;
+  grant usage on schema storage to anon, authenticated;
+  grant select on storage.objects to authenticated;
 `);
 
 const res = {};
@@ -41,8 +43,12 @@ const as = async (rol, sub, q, params) => {
 const adminId = '11111111-1111-1111-1111-111111111111';
 const opId = '22222222-2222-2222-2222-222222222222';
 const juezId = '33333333-3333-3333-3333-333333333333';
-await db.exec(`insert into auth.users(id,email) values ('${adminId}','admin@x.com'),('${opId}','op@x.com'),('${juezId}','juez@x.com');
-  insert into public.ie_admins(user_id,rol) values ('${adminId}','admin'),('${opId}','operador'),('${juezId}','juez');`);
+const orgAId = '44444444-4444-4444-4444-444444444444';
+const orgBId = '55555555-5555-5555-5555-555555555555';
+const nadieId = '99999999-9999-9999-9999-999999999999';
+await db.exec(`insert into auth.users(id,email) values ('${adminId}','admin@x.com'),('${opId}','Op@x.com'),('${juezId}','juez@x.com'),
+  ('${orgAId}','orga@x.com'),('${orgBId}','orgb@x.com'),('${nadieId}','nadie@x.com');
+  insert into public.ie_admins(user_id,rol) values ('${adminId}','admin');`);
 
 // admin crea evento, modalidad, categorias
 const ev = await as('authenticated', adminId, `insert into ie_eventos (slug,nombre,tipo_evento,publicado,abierto,pagos) values ('copa-demo','Copa Demo','Ciclismo de montana', false, true,
@@ -106,18 +112,110 @@ await db.exec(`update ie_inscripciones set creado_en = now() - interval '3 hours
 ok('datos_correo_anon_viejo', (await as('anon', '', `select ie_datos_correo($1) d`, [cod]))[0].d === null ? 'BLOQUEADO' : 'FALLA');
 ok('datos_correo_admin_viejo', (await as('authenticated', adminId, `select ie_datos_correo($1) d`, [cod]))[0].d ? 'OK' : 'FALLA');
 
-// personal
-ok('admin_ve_inscripciones', (await as('authenticated', adminId, `select count(*)::int n from ie_inscripciones`))[0].n);
-ok('juez_ve_inscripciones', (await as('authenticated', juezId, `select count(*)::int n from ie_inscripciones`))[0].n);
-const idIns = (await as('authenticated', adminId, `select id from ie_inscripciones limit 1`))[0].id;
-ok('juez_no_edita', (await as('authenticated', juezId, `update ie_inscripciones set dorsal='9' where id=$1 returning id`, [idIns])).length === 0 ? 'BLOQUEADO' : 'FALLA');
-ok('operador_edita', (await as('authenticated', opId, `update ie_inscripciones set dorsal='9' where id=$1 returning id`, [idIns])).length === 1 ? 'OK' : 'FALLA');
-ok('operador_checkin', Array.isArray(await as('authenticated', opId, `insert into ie_checkins(inscripcion_id,dia,operador) values ($1,'D1','op') returning id`, [idIns])) ? 'OK' : 'FALLA');
-ok('juez_no_checkin', JSON.stringify(await as('authenticated', juezId, `insert into ie_checkins(inscripcion_id,dia) values ($1,'D2')`, [idIns])).includes('row-level security') ? 'BLOQUEADO' : 'FALLA');
-ok('juez_ve_checkins', (await as('authenticated', juezId, `select count(*)::int n from ie_checkins`))[0].n);
-ok('operador_no_borra', (await as('authenticated', opId, `delete from ie_inscripciones where id=$1 returning id`, [idIns])).length === 0 ? 'BLOQUEADO' : 'FALLA');
-ok('usuario_sin_rol_ve_insc', (await as('authenticated', '99999999-9999-9999-9999-999999999999', `select count(*)::int n from ie_inscripciones`))[0].n);
-console.log('BORRAR_EVENTO:', JSON.stringify(await as('authenticated', adminId, `delete from ie_eventos where id=$1 returning id`, [evId])));
-ok('mi_inscripcion_checkin', JSON.stringify((await as('anon', '', `select ie_mi_inscripcion($1) m`, [cod]))[0].m.checkins));
+// ---------------------------------------------------------------------
+// PERSONAL POR EVENTO: cada organizador ve y maneja SOLO su evento
+// ---------------------------------------------------------------------
+const bloq = (r) => (Array.isArray(r) ? (r.length === 0 ? 'BLOQUEADO' : 'FALLA') : (/row-level security|permission denied|SIN_PERMISO|SOLO_ADMIN|violates/i.test(r.error || '') ? 'BLOQUEADO' : 'FALLA ' + JSON.stringify(r)));
+const n = async (rol, sub, q, params) => { const r = await as(rol, sub, q, params); return Array.isArray(r) ? r[0].n : r; };
+
+// Evento B (de otro organizador): se crea publicado para inscribir y luego se despublica
+const evB = (await as('authenticated', adminId, `insert into ie_eventos (slug,nombre,publicado,abierto,pagos) values ('otro-evento','Otro Evento', true, true,
+  '{"efectivo":{"activo":true},"sinpe":{"activo":false},"tarjeta":{"activo":false}}'::jsonb) returning id`))[0].id;
+const moB = (await as('authenticated', adminId, `insert into ie_modalidades (evento_id,nombre) values ($1,'10K') returning id`, [evB]))[0].id;
+const caB = (await as('authenticated', adminId, `insert into ie_categorias (evento_id,modalidad_id,nombre,genero,precio) values ($1,$2,'Libre','FM',5000) returning id`, [evB, moB]))[0].id;
+await as('anon', '', `select ie_inscribir($1::jsonb)`, [JSON.stringify({ evento_id: evB, modalidad_id: moB, categoria_id: caB, metodo_pago: 'Efectivo', numero_identificacion: '777', nombre: 'Luis', primer_apellido: 'B', email: 'l@x.com', genero: 'M', fecha_nacimiento: '1990-01-01' })]);
+await as('authenticated', adminId, `update ie_eventos set publicado = false where id = $1`, [evB]);
+await db.exec(`update ie_inscripciones set creado_en = now() - interval '3 hours'`);
+const idInsA = (await as('authenticated', adminId, `select id from ie_inscripciones where evento_id = $1 limit 1`, [evId]))[0].id;
+const idInsB = (await as('authenticated', adminId, `select id from ie_inscripciones where evento_id = $1 limit 1`, [evB]))[0].id;
+ok('admin_ve_todo', await n('authenticated', adminId, `select count(*)::int n from ie_inscripciones`));
+
+// Sin asignar nadie tiene acceso
+ok('sin_asignar_no_ve_nada', await n('authenticated', orgAId, `select count(*)::int n from ie_inscripciones`));
+ok('sin_asignar_mi_acceso', JSON.stringify((await as('authenticated', orgAId, `select ie_mi_acceso() a`))[0].a));
+
+// El administrador asigna el equipo
+ok('admin_asigna_organizador_A', (await as('authenticated', adminId, `select ie_agregar_staff($1,'orga@x.com','organizador')`, [evId])).error || 'OK');
+ok('admin_asigna_organizador_B', (await as('authenticated', adminId, `select ie_agregar_staff($1,'ORGB@x.com','organizador')`, [evB])).error || 'OK');
+ok('usuario_inexistente', (await as('authenticated', adminId, `select ie_agregar_staff($1,'nadie-existe@x.com','operador')`, [evId])).error);
+ok('rol_invalido', (await as('authenticated', adminId, `select ie_agregar_staff($1,'op@x.com','dios')`, [evId])).error);
+
+// --- Organizador A
+ok('orgA_ve_solo_su_evento_en_lista', JSON.stringify((await as('authenticated', orgAId, `select slug from ie_mis_eventos()`)).map((x) => x.slug)));
+ok('orgA_mi_acceso', JSON.stringify((await as('authenticated', orgAId, `select ie_mi_acceso() a`))[0].a.eventos.map((e) => e.rol)));
+ok('orgA_ve_sus_inscripciones', await n('authenticated', orgAId, `select count(*)::int n from ie_inscripciones where evento_id=$1`, [evId]));
+ok('orgA_NO_ve_inscripciones_de_B', await n('authenticated', orgAId, `select count(*)::int n from ie_inscripciones where evento_id=$1`, [evB]));
+ok('orgA_total_visible', await n('authenticated', orgAId, `select count(*)::int n from ie_inscripciones`));
+ok('orgA_NO_ve_evento_B_despublicado', await n('authenticated', orgAId, `select count(*)::int n from ie_eventos where id=$1`, [evB]));
+ok('orgA_NO_ve_categorias_de_B', await n('authenticated', orgAId, `select count(*)::int n from ie_categorias where evento_id=$1`, [evB]));
+ok('orgA_edita_su_evento', (await as('authenticated', orgAId, `update ie_eventos set descripcion='hola' where id=$1 returning id`, [evId])).length === 1 ? 'OK' : 'FALLA');
+ok('orgA_NO_edita_evento_B', bloq(await as('authenticated', orgAId, `update ie_eventos set descripcion='hackeado' where id=$1 returning id`, [evB])));
+ok('orgA_NO_cambia_evento_a_B_publicado', bloq(await as('authenticated', orgAId, `update ie_eventos set slug='copa-demo' where id=$1 returning id`, [evB])));
+ok('orgA_NO_crea_evento', bloq(await as('authenticated', orgAId, `insert into ie_eventos (slug,nombre) values ('mio','Mio')`)));
+ok('orgA_NO_borra_su_evento', bloq(await as('authenticated', orgAId, `delete from ie_eventos where id=$1 returning id`, [evId])));
+ok('orgA_crea_categoria_en_A', Array.isArray(await as('authenticated', orgAId, `insert into ie_categorias (evento_id,modalidad_id,nombre,genero,precio) values ($1,$2,'Nueva','FM',1000) returning id`, [evId, moId])) ? 'OK' : 'FALLA');
+ok('orgA_NO_crea_categoria_en_B', bloq(await as('authenticated', orgAId, `insert into ie_categorias (evento_id,modalidad_id,nombre,genero,precio) values ($1,$2,'Colada','FM',1) returning id`, [evB, moB])));
+ok('orgA_NO_mueve_categoria_a_B', bloq(await as('authenticated', orgAId, `update ie_categorias set evento_id=$1, modalidad_id=$2 where id=$3 returning id`, [evB, moB, ca2[0].id])));
+ok('orgA_NO_edita_inscripcion_de_B', bloq(await as('authenticated', orgAId, `update ie_inscripciones set dorsal='1' where id=$1 returning id`, [idInsB])));
+ok('orgA_NO_mueve_inscripcion_a_B', bloq(await as('authenticated', orgAId, `update ie_inscripciones set evento_id=$1 where id=$2 returning id`, [evB, idInsA])));
+ok('orgA_NO_borra_inscripcion_de_B', bloq(await as('authenticated', orgAId, `delete from ie_inscripciones where id=$1 returning id`, [idInsB])));
+ok('orgA_NO_hace_checkin_en_B', bloq(await as('authenticated', orgAId, `insert into ie_checkins(inscripcion_id,dia) values ($1,'D1') returning id`, [idInsB])));
+ok('orgA_hace_checkin_en_A', Array.isArray(await as('authenticated', orgAId, `insert into ie_checkins(inscripcion_id,dia,operador) values ($1,'D1','orga') returning id`, [idInsA])) ? 'OK' : 'FALLA');
+ok('orgA_NO_crea_inscripcion_a_mano', bloq(await as('authenticated', orgAId, `insert into ie_inscripciones(codigo_inscripcion,evento_id,modalidad,categoria,numero_identificacion,nombre,email,metodo_pago) values ('ZZZ-111111',$1,'x','x','1','n','e@x.com','Efectivo')`, [evId])));
+// correo / comprobantes
+ok('orgA_datos_correo_de_A', (await as('authenticated', orgAId, `select ie_datos_correo($1) d`, [cod]))[0].d ? 'OK' : 'FALLA');
+const codB = (await as('authenticated', adminId, `select codigo_inscripcion c from ie_inscripciones where id=$1`, [idInsB]))[0].c;
+ok('orgA_NO_datos_correo_de_B', (await as('authenticated', orgAId, `select ie_datos_correo($1) d`, [codB]))[0].d === null ? 'BLOQUEADO' : 'FALLA');
+await db.exec(`insert into storage.objects(bucket_id,name) values ('ie-comprobantes','copa-demo/a.png'),('ie-comprobantes','otro-evento/b.png')`);
+ok('orgA_comprobantes_visibles', await n('authenticated', orgAId, `select count(*)::int n from storage.objects where bucket_id='ie-comprobantes'`));
+ok('orgB_comprobantes_visibles', await n('authenticated', orgBId, `select count(*)::int n from storage.objects where bucket_id='ie-comprobantes'`));
+ok('anon_comprobantes_visibles', (await as('anon', '', `select count(*)::int n from storage.objects where bucket_id='ie-comprobantes'`)).error ? 'BLOQUEADO' : 'revisar');
+
+// --- Equipo del evento
+ok('orgA_agrega_operador_A', (await as('authenticated', orgAId, `select ie_agregar_staff($1,'op@x.com','operador')`, [evId])).error || 'OK');
+ok('orgA_agrega_juez_A', (await as('authenticated', orgAId, `select ie_agregar_staff($1,'juez@x.com','juez')`, [evId])).error || 'OK');
+ok('orgA_NO_nombra_organizador', (await as('authenticated', orgAId, `select ie_agregar_staff($1,'nadie@x.com','organizador')`, [evId])).error);
+ok('orgA_NO_agrega_staff_en_B', (await as('authenticated', orgAId, `select ie_agregar_staff($1,'nadie@x.com','operador')`, [evB])).error);
+ok('orgA_NO_degrada_a_otro_organizador', (await as('authenticated', orgAId, `select ie_agregar_staff($1,'orga@x.com','juez')`, [evId])).error || 'FALLA (se degrado a si misma sin ser admin?)');
+ok('orgA_ve_su_equipo', JSON.stringify((await as('authenticated', orgAId, `select email, rol from ie_staff_evento($1)`, [evId])).map((x) => x.rol)));
+ok('orgA_NO_ve_equipo_de_B', (await as('authenticated', orgAId, `select count(*)::int n from ie_staff_evento($1)`, [evB]))[0].n);
+ok('orgA_NO_quita_staff_de_B', (await as('authenticated', orgAId, `select ie_quitar_staff($1,$2)`, [evB, orgBId])).error);
+ok('tabla_staff_cerrada', bloq(await as('authenticated', orgAId, `select * from ie_evento_staff`)));
+ok('tabla_staff_no_se_escribe', bloq(await as('authenticated', orgAId, `insert into ie_evento_staff(evento_id,user_id,rol) values ($1,$2,'organizador')`, [evB, orgAId])));
+
+// --- Operador y juez de A
+ok('operador_ve_solo_A', await n('authenticated', opId, `select count(*)::int n from ie_inscripciones`));
+ok('operador_edita_inscripcion_A', (await as('authenticated', opId, `update ie_inscripciones set dorsal='9' where id=$1 returning id`, [idInsA])).length === 1 ? 'OK' : 'FALLA');
+ok('operador_checkin_A', Array.isArray(await as('authenticated', opId, `insert into ie_checkins(inscripcion_id,dia,operador) values ($1,'D2','op') returning id`, [idInsA])) ? 'OK' : 'FALLA');
+ok('operador_NO_borra', bloq(await as('authenticated', opId, `delete from ie_inscripciones where id=$1 returning id`, [idInsA])));
+ok('operador_NO_edita_evento', bloq(await as('authenticated', opId, `update ie_eventos set nombre='x' where id=$1 returning id`, [evId])));
+ok('operador_NO_crea_categoria', bloq(await as('authenticated', opId, `insert into ie_categorias (evento_id,modalidad_id,nombre,genero,precio) values ($1,$2,'X','FM',1) returning id`, [evId, moId])));
+ok('operador_NO_ve_equipo', (await as('authenticated', opId, `select count(*)::int n from ie_staff_evento($1)`, [evId]))[0].n);
+ok('operador_NO_agrega_staff', (await as('authenticated', opId, `select ie_agregar_staff($1,'nadie@x.com','juez')`, [evId])).error);
+ok('juez_ve_inscripciones_A', await n('authenticated', juezId, `select count(*)::int n from ie_inscripciones`));
+ok('juez_NO_edita', bloq(await as('authenticated', juezId, `update ie_inscripciones set dorsal='7' where id=$1 returning id`, [idInsA])));
+ok('juez_NO_checkin', bloq(await as('authenticated', juezId, `insert into ie_checkins(inscripcion_id,dia) values ($1,'D3')`, [idInsA])));
+ok('juez_ve_checkins', await n('authenticated', juezId, `select count(*)::int n from ie_checkins`));
+ok('juez_NO_borra', bloq(await as('authenticated', juezId, `delete from ie_inscripciones where id=$1 returning id`, [idInsA])));
+
+// --- Organizador A puede borrar inscripciones de SU evento
+ok('orgA_borra_inscripcion_de_A', (await as('authenticated', orgAId, `delete from ie_inscripciones where id=$1 returning id`, [idInsA])).length === 1 ? 'OK' : 'FALLA');
+
+// --- Organizador B y gente sin acceso
+ok('orgB_ve_solo_B', await n('authenticated', orgBId, `select count(*)::int n from ie_inscripciones`));
+ok('orgB_ve_su_evento_despublicado', JSON.stringify((await as('authenticated', orgBId, `select slug from ie_mis_eventos()`)).map((x) => x.slug)));
+ok('orgB_edita_su_evento', (await as('authenticated', orgBId, `update ie_eventos set descripcion='b' where id=$1 returning id`, [evB])).length === 1 ? 'OK' : 'FALLA');
+ok('nadie_ve_inscripciones', await n('authenticated', nadieId, `select count(*)::int n from ie_inscripciones`));
+ok('nadie_mis_eventos', (await as('authenticated', nadieId, `select count(*)::int n from ie_mis_eventos()`))[0].n);
+ok('admin_quita_operador', (await as('authenticated', adminId, `select ie_quitar_staff($1,$2)`, [evId, opId])).error || 'OK');
+ok('ex_operador_ya_no_ve', await n('authenticated', opId, `select count(*)::int n from ie_inscripciones`));
+
+// --- El publico sigue igual
+ok('anon_no_llama_mi_acceso', (await as('anon', '', `select ie_mi_acceso()`)).error ? 'BLOQUEADO' : 'FALLA');
+ok('anon_no_llama_agregar_staff', (await as('anon', '', `select ie_agregar_staff($1,'x@x.com','juez')`, [evId])).error ? 'BLOQUEADO' : 'FALLA');
+await as('authenticated', adminId, `update ie_eventos set publicado = true where id = $1`, [evB]);
+ok('anon_ve_eventos_publicados', (await as('anon', '', `select count(*)::int n from ie_eventos`))[0].n);
+ok('anon_lee_inscripciones', JSON.stringify(await as('anon', '', `select * from ie_inscripciones`)).includes('permission denied') ? 'BLOQUEADO' : 'FALLA');
+ok('mi_inscripcion_checkin', JSON.stringify((await as('anon', '', `select ie_mi_inscripcion($1) m`, [cod]))[0].m));
 
 console.log(JSON.stringify(res, null, 1));

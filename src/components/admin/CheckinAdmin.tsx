@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
-import { actualizarInscripcion, listarInscripciones, obtenerEvento, registrarCheckin, revertirCheckin, type Rol } from '@/lib/ie-datos';
+import { actualizarInscripcion, listarInscripciones, obtenerEvento, registrarCheckin, revertirCheckin, puedeOperar, type Rol } from '@/lib/ie-datos';
 import type { Evento, Inscripcion, Modalidad } from '@/lib/ie-types';
 import { Aviso, btnPrimario, btnSecundario, inputCls } from './ui';
 
@@ -39,7 +39,7 @@ export default function CheckinAdmin({ eventoId, rol }: { eventoId: string | nul
   const scannerRef = useRef<{ stop: () => Promise<void>; clear: () => void } | null>(null);
   const filasRef = useRef<Inscripcion[]>([]);
   const diaRef = useRef('');
-  const puede = rol === 'admin' || rol === 'operador';
+  const puede = puedeOperar(rol);
 
   const dias = useMemo(() => (evento && evento.dias.length > 0 ? evento.dias : [{ clave: 'general', nombre: 'Check-in' }]), [evento]);
 
@@ -206,7 +206,7 @@ export default function CheckinAdmin({ eventoId, rol }: { eventoId: string | nul
     <div className="mt-6">
       <Link href={`/admin/inscritos?id=${evento.id}`} className="text-sm text-blue-700 underline">← Inscritos</Link>
       <h1 className="mt-1 text-2xl font-bold text-slate-900">Check-in · {evento.nombre}</h1>
-      {!puede && <div className="mt-3"><Aviso tipo="info">Tu rol solo permite consultar. Para hacer check-in necesitas rol de operador o administrador.</Aviso></div>}
+      {!puede && <div className="mt-3"><Aviso tipo="info">Tu rol en este evento solo permite consultar. Para hacer check-in necesitas ser operador u organizador del evento.</Aviso></div>}
       {error && <div className="mt-3"><Aviso tipo="error">{error}</Aviso></div>}
 
       {dias.length > 1 && (
