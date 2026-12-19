@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Guía: abrir las inscripciones de un evento</title>
+<style>
+  @page { size: A4; margin: 16mm 14mm; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1e293b; line-height: 1.55; font-size: 14px; max-width: 820px; margin: 0 auto; padding: 24px 20px 60px; }
+  h1 { font-size: 26px; color: #0f172a; border-bottom: 3px solid #2563eb; padding-bottom: 8px; margin-top: 0; }
+  h2 { font-size: 19px; color: #1d4ed8; margin-top: 30px; padding-top: 8px; border-top: 1px solid #e2e8f0; break-after: avoid; }
+  h3 { font-size: 15px; color: #0f172a; break-after: avoid; }
+  p { margin: 8px 0; }
+  ul, ol { padding-left: 24px; margin: 6px 0; }
+  li { margin: 4px 0; }
+  li > ul, li > ol { margin: 4px 0; }
+  a { color: #1d4ed8; word-break: break-word; }
+  code { background: #f1f5f9; border-radius: 4px; padding: 1px 5px; font-family: Consolas, 'Courier New', monospace; font-size: 12.5px; }
+  pre { background: #0f172a; color: #e2e8f0; padding: 12px 14px; border-radius: 8px; overflow-x: auto; break-inside: avoid; white-space: pre-wrap; word-break: break-word; }
+  pre code { background: transparent; color: inherit; padding: 0; }
+  strong { color: #0f172a; }
+  li, p { orphans: 3; widows: 3; }
+  .pie { margin-top: 36px; padding-top: 10px; border-top: 1px solid #e2e8f0; color: #64748b; font-size: 12px; }
+</style></head>
+<body>
+<h1>Guía: abrir las inscripciones de un evento</h1>
+<p><a href="/guia-crear-evento.pdf" download>⬇ Descargar esta guía en PDF</a></p>
+<p>Direcciones que vas a usar:</p>
+<ul>
+<li>Administración: <a href="https://inscripciones-eventos.raceclubhub.com/admin" target="_blank" rel="noopener">https://inscripciones-eventos.raceclubhub.com/admin</a></li>
+<li>Página pública (lista de eventos): <a href="https://inscripciones-eventos.raceclubhub.com/" target="_blank" rel="noopener">https://inscripciones-eventos.raceclubhub.com/</a></li>
+<li>Supabase, usuarios: <a href="https://supabase.com/dashboard/project/ijqalxopeqyqfzwpfmfj/auth/users" target="_blank" rel="noopener">https://supabase.com/dashboard/project/ijqalxopeqyqfzwpfmfj/auth/users</a></li>
+<li>Supabase, SQL Editor: <a href="https://supabase.com/dashboard/project/ijqalxopeqyqfzwpfmfj/sql/new" target="_blank" rel="noopener">https://supabase.com/dashboard/project/ijqalxopeqyqfzwpfmfj/sql/new</a></li>
+<li>Resend, claves de correo: <a href="https://resend.com/api-keys" target="_blank" rel="noopener">https://resend.com/api-keys</a></li>
+</ul>
+<p>Siempre que algo se vea viejo, recargá con <strong>Ctrl+Shift+R</strong>.</p>
+<h2>¿Puedo tener varios eventos a la vez?</h2>
+<p>Sí, todos los que quieras abiertos al mismo tiempo. Cada evento es independiente:</p>
+<ul>
+<li>Tiene su propio enlace (<code>/e/nombre-del-evento</code>), fechas, formas de pago, datos que pide el formulario, modalidades, categorías, precios y cupos.</li>
+<li>La página de inicio muestra todos los eventos publicados, ordenados por fecha. Cada uno tiene su botón &quot;Inscribirme&quot;.</li>
+<li>Los inscritos, el resumen, el check-in y el CSV se ven por evento.</li>
+<li>Una misma persona puede inscribirse en varios eventos. Dentro de un evento, el sistema bloquea que se inscriba dos veces en la misma categoría (o dos veces en la misma modalidad, si en esa modalidad marcaste <strong>Una inscripción por persona</strong>).</li>
+<li>Los correos salen con el nombre de cada evento y los códigos llevan las primeras letras del enlace (por ejemplo <code>MED-ABC234</code>).</li>
+<li>&quot;Mi inscripción&quot; con la cédula muestra todos los eventos en que esa persona está inscrita.</li>
+</ul>
+<p>Lo que es común a todos: quienes tienen acceso al admin (administradores y operadores) ven y administran <strong>todos</strong> los eventos. Todavía no existe la opción &quot;este organizador solo ve su evento&quot;.</p>
+<h2>Paso 0. Antes de empezar (una sola vez)</h2>
+<ol>
+<li>Entrá a <a href="https://inscripciones-eventos.raceclubhub.com/admin" target="_blank" rel="noopener">https://inscripciones-eventos.raceclubhub.com/admin</a> con tu correo y contraseña.</li>
+<li>Si todavía está el evento de pruebas (&quot;Prueba&quot;), abrilo con <strong>Configurar</strong> y apagá <strong>Publicado</strong>, para que no aparezca en la página de inicio. No lo borres si tiene inscripciones de prueba (el sistema lo protege).</li>
+</ol>
+<h2>Paso 1. Crear el evento</h2>
+<ol>
+<li>En <code>/admin</code>, tocá <strong>+ Nuevo evento</strong>.</li>
+<li><strong>Sección 1. Datos del evento</strong>:<ul>
+<li><strong>Nombre del evento</strong>: el que va a ver la gente. Ej: Media Maratón de la Ciudad 2027.</li>
+<li><strong>Tipo de evento</strong>: sugiere qué datos pide el formulario (licencia para ciclismo, talla para atletismo, etc.). Después lo podés ajustar en la sección 3.</li>
+<li><strong>Enlace del evento</strong>: se arma solo a partir del nombre (ej. <code>media-maraton-ciudad-2027</code>). Es la dirección pública y no se puede repetir. Revisalo antes de compartirlo, porque cambiarlo después rompe los enlaces que ya enviaste.</li>
+<li><strong>Lugar</strong>, <strong>Fecha de inicio</strong> y <strong>Fecha final</strong> (dejala vacía si es de un solo día).</li>
+<li><strong>Año competitivo</strong>: la edad de cada persona se calcula como este año menos su año de nacimiento. Se completa solo con el año de la fecha de inicio. Cambialo solo si las categorías se definen con otro año.</li>
+<li><strong>Logo</strong>: el enlace a una imagen (opcional).</li>
+<li><strong>Descripción</strong> y <strong>Términos y condiciones</strong>: se muestran en el formulario y la persona debe aceptarlos.</li>
+<li><strong>Publicado</strong>: déjalo <strong>apagado</strong> hasta terminar de configurar.</li>
+<li><strong>Inscripciones abiertas</strong>: encendido.</li>
+<li><strong>Cierre automático</strong>: opcional. Si ponés una fecha, las inscripciones se cierran solas. Cuando pase, usá el botón <strong>Quitar</strong> para volver a abrir.</li>
+<li><strong>Días del evento</strong> (opcional): agregalos con <strong>+ Agregar día</strong> si el check-in es por día (por ejemplo Sábado y Domingo).</li>
+</ul>
+</li>
+<li><strong>Sección 2. Formas de pago</strong>: activá las que aceptás.<ul>
+<li><strong>Efectivo</strong>: escribí las instrucciones (por ejemplo &quot;Pagar en la entrega de kits&quot;).</li>
+<li><strong>SINPE Móvil</strong>: el número, a nombre de quién y las instrucciones. La persona sube el comprobante.</li>
+<li><strong>Tarjeta (enlace de pago)</strong>: el enlace de pago se pone en cada categoría. Podés usar la cuenta que quieras (no depende de Tilopay).</li>
+</ul>
+</li>
+<li><strong>Sección 3. Datos que pide el formulario</strong>: nombre, cédula, correo, celular, fecha de nacimiento y género siempre se piden. Activá o apagá: equipo o club, provincia y cantón, licencia y UCI ID, contacto de emergencia, datos para factura, talla de camiseta (con sus tallas) y si se muestra la lista pública de inscritos.</li>
+<li>Tocá <strong>Guardar evento</strong>. Hasta que guardés, no aparece la sección 4.</li>
+</ol>
+<h2>Paso 2. Agregar modalidades y categorías</h2>
+<p>Una <strong>modalidad</strong> es cada opción en la que se inscribe la gente (5K, 10K, Sprint, Copa Kids). Cada modalidad tiene sus <strong>categorías</strong> con precio.</p>
+<ol>
+<li>En la <strong>sección 4</strong>, tocá <strong>+ Agregar modalidad</strong>. Completá:<ul>
+<li><strong>Nombre</strong> (ej. 10K) y <strong>Cupo total</strong> (vacío = sin límite).</li>
+<li><strong>Descripción</strong> y <strong>Cierre automático</strong> (opcionales).</li>
+<li>Casillas: <strong>Activa (visible)</strong>, <strong>Inscripciones abiertas</strong>, <strong>Una inscripción por persona</strong> (aunque cambie de categoría) y <strong>Formulario de menores</strong> (pide los datos de la persona responsable).</li>
+<li>Si el evento tiene días, marcá en qué días corre esa modalidad.</li>
+<li>Tocá <strong>Guardar modalidad</strong>.</li>
+</ul>
+</li>
+<li>Dentro de la modalidad, agregá las categorías de una de estas dos formas:<ul>
+<li><strong>+ Agregar categoría</strong>, una por una. Completá nombre, género (Ambos, Masculino o Femenino), edad mínima y máxima, precio en colones, cupo y, si usás tarjeta, el enlace de pago. Tocá <strong>Guardar</strong> en cada una.</li>
+<li><strong>Pegar lista de categorías</strong>, para cargarlas todas juntas desde Excel. Una por línea, con este orden: <code>nombre ; género ; edad mínima ; edad máxima ; precio ; enlace de pago (opcional)</code>. Ejemplo:<pre><code>Élite;Ambos;19;34;15000
+Máster A;M;30;39;15000
+Máster A;F;30;39;15000
+</code></pre>
+</li>
+</ul>
+</li>
+<li>Cada persona verá solo las categorías que le corresponden según su género y su edad. Si querés una categoría sin límite de edad, dejá las edades vacías.</li>
+<li>La casilla <strong>Agregar género al nombre</strong> hace que la categoría se guarde como &quot;Máster A Femenino&quot; o &quot;Máster A Masculino&quot;.</li>
+</ol>
+<h2>Paso 3. Probar antes de abrir</h2>
+<ol>
+<li>Encendé <strong>Publicado</strong> en el evento y tocá <strong>Guardar evento</strong>.</li>
+<li>Abrí el enlace público: <code>https://inscripciones-eventos.raceclubhub.com/e/</code> seguido del enlace de tu evento.</li>
+<li>Inscribite con tus datos. Revisá que lleguen el correo y el código QR.</li>
+<li>En <code>/admin</code> &gt; <strong>Ver inscritos</strong>, abrí tu inscripción, probá <strong>Confirmar pago</strong>, y después <strong>Eliminar inscripción</strong> para borrar la de prueba (solo la puede borrar un administrador).</li>
+</ol>
+<h2>Paso 4. Abrir y compartir</h2>
+<ol>
+<li>Con <strong>Publicado</strong> e <strong>Inscripciones abiertas</strong> encendidos, el evento ya aparece en la página de inicio y su enlace funciona.</li>
+<li>Compartí el enlace del evento, o la página de inicio si querés que la gente vea todos los eventos.</li>
+<li>Podés cerrar cuando quieras con el interruptor <strong>Inscripciones abiertas</strong> o con el <strong>Cierre automático</strong>.</li>
+</ol>
+<h2>Paso 5. Durante las inscripciones</h2>
+<p>En <code>/admin</code>, tocá <strong>Ver inscritos</strong> en tu evento:</p>
+<ul>
+<li><strong>Buscar</strong> por nombre, cédula (con o sin guiones), código, correo, equipo o dorsal. También hay filtros.</li>
+<li><strong>Confirmar el pago</strong>: en las inscripciones con SINPE, abrí la inscripción y tocá <strong>Ver comprobante</strong> antes de <strong>Confirmar pago</strong>.</li>
+<li><strong>Editar</strong> los datos de una persona, o cambiarla de categoría.</li>
+<li><strong>Enviar correo</strong> o <strong>Enviar correos pendientes</strong>, si a alguien no le llegó.</li>
+<li><strong>Resumen</strong> (por categoría, cobrado y por cobrar) y <strong>Provincias y cantones</strong> (mapa).</li>
+<li><strong>Exportar CSV (Excel)</strong>, que respeta los filtros.</li>
+<li>Si alguien perdió su código, puede entrar a <a href="https://inscripciones-eventos.raceclubhub.com/mi-inscripcion" target="_blank" rel="noopener">https://inscripciones-eventos.raceclubhub.com/mi-inscripcion</a> y buscarse con su cédula.</li>
+</ul>
+<h2>Paso 6. El día del evento: check-in</h2>
+<ol>
+<li>Quien atiende la recepción necesita un usuario. Creálo así:<ul>
+<li>En Supabase: <a href="https://supabase.com/dashboard/project/ijqalxopeqyqfzwpfmfj/auth/users" target="_blank" rel="noopener">https://supabase.com/dashboard/project/ijqalxopeqyqfzwpfmfj/auth/users</a> &gt; <strong>Add user</strong> &gt; <strong>Create new user</strong>. Escribí su correo y una contraseña, y marcá <strong>Auto Confirm User</strong>.</li>
+<li>En el SQL Editor (<a href="https://supabase.com/dashboard/project/ijqalxopeqyqfzwpfmfj/sql/new" target="_blank" rel="noopener">https://supabase.com/dashboard/project/ijqalxopeqyqfzwpfmfj/sql/new</a>), cambiando el correo, ejecutá:<pre><code class="language-sql">insert into public.ie_admins (user_id, rol)
+select id, &#39;operador&#39; from auth.users where email = &#39;recepcion@correo.com&#39;
+on conflict (user_id) do update set rol = &#39;operador&#39;;
+</code></pre>
+</li>
+<li>El operador puede hacer check-in, confirmar pagos y editar inscripciones, pero no eliminar ni configurar eventos.</li>
+</ul>
+</li>
+<li>La persona entra a <code>/admin</code>, toca <strong>Check-in</strong> en el evento y elige el día si hay varios.</li>
+<li><strong>Escanear QR con la cámara</strong> (o escribir el código, o buscar por nombre o cédula). Si el pago está confirmado, el check-in se hace solo. Si está pendiente, la pantalla ofrece <strong>Confirmar pago y hacer check-in</strong>.</li>
+<li>Si se marca a alguien por error, <strong>Deshacer check-in</strong>.</li>
+</ol>
+<h2>Paso 7. Después del evento</h2>
+<ul>
+<li>Apagá <strong>Inscripciones abiertas</strong> (o dejá que el cierre automático lo haga).</li>
+<li>Descargá el <strong>CSV</strong> con todos los inscritos como respaldo.</li>
+<li>Podés despublicar el evento para que salga de la página de inicio. No se puede borrar un evento que tiene inscripciones: el sistema lo protege para no perder datos.</li>
+</ul>
+<h2>Si algo falla</h2>
+<ul>
+<li><strong>Dice que las inscripciones están cerradas</strong>: revisá el <strong>Cierre automático</strong> del evento y de la modalidad, y el interruptor <strong>Inscripciones abiertas</strong>.</li>
+<li><strong>No aparece ninguna categoría</strong>: la edad o el género de la persona no entra en ninguna categoría de esa modalidad.</li>
+<li><strong>No llega el correo</strong>: abrí la inscripción y tocá <strong>Enviar correo</strong>. El aviso en rojo dice el motivo.</li>
+<li><strong>&quot;Guardar&quot; no responde</strong>: recargá con Ctrl+Shift+R e intentá de nuevo.</li>
+</ul>
+
+<p class="pie">Sistema de inscripciones · https://inscripciones-eventos.raceclubhub.com · Versión de diciembre 2026</p>
+</body></html>
